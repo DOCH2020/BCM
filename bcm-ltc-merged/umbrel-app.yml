@@ -15,7 +15,7 @@
   "repo": "https://github.com/DOCH2020/BCM",
   "support": "https://github.com/DOCH2020/BCM/issues",
   "port": 8093,
-  "icon": "https://bcmpool.online/bcm-scrypt-hub-icon-3d-v1.png",
+  "icon": "https://raw.githubusercontent.com/DOCH2020/BCM/main/bcm-scrypt-hub-icon-3d-v1.png",
   "gallery": [],
   "path": "",
   "defaultUsername": "",
