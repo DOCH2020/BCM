@@ -1,0 +1,30 @@
+{
+  "manifestVersion": 2,
+  "id": "bcm-btc",
+  "storage": {
+    "dataRoot": "data"
+  },
+  "category": "Finance",
+  "name": "BCM Babel Tower Ascend (Beta)",
+  "version": "0.1.0-beta.1",
+  "tagline": "Your ASIC mines. Your adventure ascends.",
+  "description": "Automatic Babel Tower Ascend game powered by your independent Bitcoin Core SOLO node. Configure your ASIC and let it run. Real accepted proofs unlock twelve checkpoints and cosmetic equipment; only a verified active-chain block unlocks the summit. Default 10 GiB pruning target, zero pool fee and no custodial wallet. Includes the BCM technical mining dashboard. Linux AMD64 development image verified. Native Umbrel installation validation remains pending.",
+  "releaseNotes": "Initial Bitcoin-only automatic-game beta. Default 10 GiB pruning, 0% SOLO fee, knight ascent, guarded Bitcoin summit and address-scoped achievements. 36 Linux tests and a two-node Bitcoin regtest passed. No donation component or merged-mining engine. Native owner setup and real ASIC acceptance remain required.",
+  "developer": "Bluefields Cryptocurrency Mining",
+  "website": "https://github.com/DOCH2020/BCM",
+  "dependencies": [],
+  "repo": "https://github.com/DOCH2020/BCM",
+  "support": "https://github.com/DOCH2020/BCM/issues",
+  "port": 8098,
+  "icon": "https://raw.githubusercontent.com/DOCH2020/BCM/main/bcm-btc-babel-icon.png",
+  "gallery": [],
+  "path": "",
+  "defaultUsername": "",
+  "defaultPassword": "",
+  "deterministicPassword": true,
+  "submitter": "DOCH2020",
+  "backupIgnore": [
+    "data/chain/blocks/*",
+    "data/chain/chainstate/*"
+  ]
+}

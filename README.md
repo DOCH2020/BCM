@@ -1,3 +1,7 @@
+# BCM Babel Tower Ascend — Bitcoin SOLO beta
+
+[BCM Babel Tower Ascend](bcm-btc/README.md) is an independent Bitcoin-only Umbrel app with an automatic knight/dragon game, default 10 GiB pruning and 0% SOLO pool fee. ASIC ports 3338/4338; dashboard 8098. Linux AMD64 beta; owner Bitcoin address and full synchronization are required before mining. No other installed app is modified.
+
 # BCM App Store
 
 ## Independent SOQ SOLO app
