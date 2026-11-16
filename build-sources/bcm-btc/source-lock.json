@@ -1,0 +1,39 @@
+{
+  "app": "bcm-btc",
+  "version": "0.1.0-dev",
+  "stage": "btc-only-publication-scope-verified",
+  "published": false,
+  "installed": false,
+  "fee_percent": 0,
+  "default_prune_mib": 10240,
+  "node": {
+    "version": "30.2",
+    "url": "https://bitcoincore.org/bin/bitcoin-core-30.2/bitcoin-30.2-x86_64-linux-gnu.tar.gz",
+    "sha256": "6aa7bb4feb699c4c6262dd23e4004191f6df7f373b5d5978b5bcdd4bb72f75d8"
+  },
+  "validation": {
+    "native_umbrel": false,
+    "regtest": true,
+    "image_build": false,
+    "regtest_platform": "linux-amd64",
+    "python_tests": 36,
+    "automatic_game": true,
+    "browser_desktop_mobile": true,
+    "browser_both_themes": true,
+    "en_es": true,
+    "mainnet_test_submissions": false,
+    "zmq_integration": true,
+    "linux_regtest": true,
+    "private_umbrel_hardware": false,
+    "private_persistent_restart": false
+  },
+  "built": false,
+  "installable": false,
+  "game": {
+    "name": "Babel Tower Ascend",
+    "mode": "automatic",
+    "progression": "server_observed_accepted_proofs",
+    "persists_without_browser": true,
+    "payout_impact": false
+  }
+}

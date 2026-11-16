@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BTC sync peers</title><link rel="icon" href="/btc-coin.png"><link rel="stylesheet" href="/setup.css"><script defer src="/peer-settings.js"></script></head>
+<body><main><section><img class="coin" src="/btc-coin.png" alt="BTC coin"><h1>Sync peers</h1><p><a href="/">Back to dashboard</a></p>
+<p>Discover additional download sources from this network's official DNS seeds during initial sync. Normal node discovery and chain validation remain enabled. More peers do not guarantee faster sync.</p>
+<p id="peer-status" role="status">Checking connections…</p><p id="peer-source" class="hint"></p>
+<form id="peer-form"><label for="peer-enabled">Sync assistance</label><select id="peer-enabled"><option value="true">Enabled</option><option value="false">Disabled</option></select>
+<label for="peer-automatic">Find peers automatically</label><select id="peer-automatic"><option value="true">Use this network's DNS seeds</option><option value="false">Use only my additional peers</option></select>
+<label for="peer-list">My additional peers (optional)</label><textarea id="peer-list" rows="5" maxlength="256" spellcheck="false"></textarea><p class="hint">Up to seven public IPv4 addresses with ports, one per line. Automatic discovery adds at most four helper addresses and retries new candidates periodically when downloads have few sources.</p>
+<label for="password">Umbrel app password</label><input id="password" type="password" autocomplete="off" required><button type="submit">Save sync peers</button><p id="peer-result" role="status"></p></form>
+<p class="hint">Saved preferences survive upgrades and restarts. Changes apply within 20 seconds without restarting. Disabling assistance removes retry hints while leaving connections alone. Idle automatic helpers may be replaced; ordinary discovery continues.</p></section></main></body></html>
