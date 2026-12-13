@@ -4,6 +4,15 @@
 
 # BCM App Store
 
+The official Bluefields Cryptocurrency Mining community store for Umbrel is
+[DOCH2020/BCM](https://github.com/DOCH2020/BCM). Add that repository URL under
+**App Store → Community App Stores**. Official BCM packages in this store
+reference digest-pinned images under `ghcr.io/doch2020`.
+
+For BCM-authored work and upstream license terms, see the [ECX copyright notice](bcm-ecx/COPYRIGHT.md),
+the [Bitcoin copyright notice](build-sources/bcm-btc/COPYRIGHT.md), and the
+license notices included with the applicable release.
+
 ## Independent SOQ SOLO app
 
 **BCM SOQ Node (Beta) 0.1.0-beta.4** runs one SOQ node and a 0% SOLO Scrypt pool without waiting for LTC or DOGE. Includes pruning, peer assistance, worker settings and the 3D SOQ coin. Dashboard 8095; ASIC/rentals 3402/4402. Linux AMD64 beta. See [setup and validation notes](bcm-soq/README.md).
