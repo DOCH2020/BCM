@@ -54,8 +54,11 @@ def create_handler(dashboard, settings_dir, password, configure=configure_once):
                            '/storage.js': ('storage.js', 'application/javascript'),
                            '/node-settings': ('node-settings.html', 'text/html; charset=utf-8'),
                            '/setup.css': ('setup.css', 'text/css')}
-            if path == '/' and load_settings(settings_dir) is None:
-                setup_files['/'] = ('setup.html', 'text/html; charset=utf-8')
+            mining_only = getattr(dashboard, 'MINING_ONLY', False)
+            if (path == '/setup' and mining_only) or (
+                path == '/' and not mining_only and load_settings(settings_dir) is None
+            ):
+                setup_files[path] = ('setup.html', 'text/html; charset=utf-8')
             if path in setup_files:
                 name, mime = setup_files[path]
                 payload = (assets / name).read_bytes()

@@ -16,11 +16,19 @@ POOL = Path(os.environ.get('BTC_POOL_DATA', '/pool'))
 def node_arguments(prune_mib):
     from common import validate_prune
     validate_prune(prune_mib)
-    return ['bitcoind', '-datadir=' + str(NODE), '-server=1',
+    args = ['bitcoind', '-datadir=' + str(NODE), '-server=1',
             '-disablewallet=1', '-listen=0', '-rpcbind=127.0.0.1', '-rpcallowip=127.0.0.1',
             '-rpcport=18478', '-zmqpubhashblock=tcp://127.0.0.1:28338',
             '-prune=' + str(prune_mib), '-dbcache=512', '-maxmempool=128',
             '-maxconnections=20', '-par=2', '-printtoconsole=1']
+    if os.environ.get('BTC_MINING_ONLY') == '1':
+        from bcm.btc_transport import POOL_RPC_METHODS
+        from common import NODE_RPC_METHODS
+
+        methods = ','.join(sorted(NODE_RPC_METHODS | POOL_RPC_METHODS))
+        args.extend(['-conf=/dev/null', '-nosettings', '-nodebuglogfile',
+                     '-rpcwhitelist=__cookie__:' + methods])
+    return args
 
 
 def main():
@@ -63,7 +71,8 @@ def main():
         peer_sync.start(SETTINGS)
         threading.Thread(target=dashboard.poll, daemon=True).start()
         threading.Thread(target=dashboard.LATENCY.poll, daemon=True).start()
-        dashboard.ThreadingHTTPServer(('0.0.0.0', 8098), handler).serve_forever()
+        port = int(os.environ.get('BTC_DASHBOARD_PORT', '8098'))
+        dashboard.ThreadingHTTPServer(('0.0.0.0', port), handler).serve_forever()
     else:
         raise ValueError('Unknown service')
 

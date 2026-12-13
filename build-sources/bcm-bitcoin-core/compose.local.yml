@@ -1,0 +1,40 @@
+services:
+  app_proxy:
+    profiles: [umbrel]
+    image: alpine:3
+  storage_init:
+    volumes:
+      - bitcoin-chain:/node
+      - settings:/settings
+      - pool:/pool
+      - telemetry:/telemetry
+  node:
+    build:
+      context: ..
+      dockerfile: bcm-bitcoin-core/Dockerfile
+    ports: !override
+      - "127.0.0.1:8099:8099"
+      - "127.0.0.1:3339:3338/tcp"
+      - "127.0.0.1:4339:4338/tcp"
+    volumes:
+      - bitcoin-chain:/node
+      - settings:/settings:ro
+  pool:
+    volumes:
+      - bitcoin-chain:/node:ro
+      - settings:/settings:ro
+      - pool:/pool
+  dashboard:
+    environment:
+      BTC_LAN_HOST: "127.0.0.1"
+    volumes:
+      - bitcoin-chain:/node:ro
+      - settings:/settings
+      - pool:/pool:ro
+      - telemetry:/telemetry
+
+volumes:
+  bitcoin-chain:
+  settings:
+  pool:
+  telemetry:

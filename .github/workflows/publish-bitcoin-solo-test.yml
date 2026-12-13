@@ -1,0 +1,59 @@
+name: Publish Bitcoin SOLO test image
+
+on:
+  push:
+    branches: [test/bitcoin-solo]
+    paths: [.github/workflows/publish-bitcoin-solo-test.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bitcoin-solo-test-beta1
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'DOCH2020/BCM' && github.ref == 'refs/heads/test/bitcoin-solo'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/doch2020/bcm-bitcoin-core:0.1.0-beta.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Build and verify the Bitcoin SOLO image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 \
+            --label org.opencontainers.image.source=https://github.com/DOCH2020/BCM \
+            --label org.opencontainers.image.version=0.1.0-beta.1 \
+            --file build-sources/bcm-bitcoin-core/Dockerfile --tag "$IMAGE" build-sources
+          expected=$(sha256sum build-sources/bcm-bitcoin-core/src/btc-crystal-coin.png | cut -d ' ' -f 1)
+          actual=$(docker run --rm --network none --entrypoint sha256sum "$IMAGE" /opt/bcm/src/dashboard/btc-coin.png | cut -d ' ' -f 1)
+          test "$expected" = "$actual"
+
+      - name: Publish the immutable test candidate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          if result=$(docker buildx imagetools inspect "$IMAGE" 2>&1); then
+            echo 'Beta.1 already exists. Its image will not be overwritten.'
+            exit 1
+          elif [[ "$result" != *'not found'* && "$result" != *'manifest unknown'* ]]; then
+            printf '%s\n' "$result" >&2
+            exit 1
+          fi
+          docker push "$IMAGE"
+          digest=$(docker buildx imagetools inspect "$IMAGE" --format '{{.Manifest.Digest}}')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf 'Published `%s@%s`.\n' "$IMAGE" "$digest" >> "$GITHUB_STEP_SUMMARY"

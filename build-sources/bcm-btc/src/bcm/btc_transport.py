@@ -3,11 +3,16 @@ import asyncio,base64,collections,json,os,pathlib,re,secrets,sqlite3,time,urllib
 from dataclasses import dataclass
 
 PROFILES={'low':{'start':65536,'minimum':128,'maximum':50000000},'high':{'start':1048576,'minimum':1048576,'maximum':50000000}}
+POOL_RPC_METHODS = {
+    'getblockchaininfo', 'getblockhash', 'getblocktemplate', 'getconnectioncount',
+    'getnetworkhashps', 'getblockheader', 'getblockcount', 'getbestblockhash',
+    'validateaddress', 'submitblock',
+}
 
 class RPC:
     def __init__(self,config):self.config=config
     def __call__(self,coin,method,params=None):
-        if coin!='btc' or method not in {'getblockchaininfo','getblockhash','getblocktemplate','getconnectioncount','getnetworkhashps','getblockheader','getblockcount','getbestblockhash','validateaddress','submitblock'}:raise ValueError('Bitcoin RPC method not allowed')
+        if coin!='btc' or method not in POOL_RPC_METHODS:raise ValueError('Bitcoin RPC method not allowed')
         conf=self.config['nodes']['btc']
         if not conf['url'].startswith('http://127.0.0.1:'):raise ValueError('local RPC only')
         auth=pathlib.Path(conf['cookie']).read_text().strip()

@@ -1,0 +1,22 @@
+{
+  "manifestVersion": 2,
+  "id": "bcm-bitcoin-core",
+  "name": "BCM Bitcoin SOLO (Development)",
+  "category": "Finance",
+  "version": "0.1.0-dev",
+  "tagline": "Your Bitcoin node and zero-fee SOLO pool",
+  "description": "Bitcoin Core mainnet node, direct-coinbase SOLO Stratum pool and BCM mining dashboard. Linux AMD64 development package.",
+  "developer": "Bluefields Cryptocurrency Mining",
+  "website": "https://github.com/DOCH2020/BCM",
+  "repo": "https://github.com/DOCH2020/BCM",
+  "support": "https://github.com/DOCH2020/BCM/issues",
+  "dependencies": [],
+  "port": 8099,
+  "icon": "https://raw.githubusercontent.com/DOCH2020/BCM/main/build-sources/bcm-bitcoin-core/src/btc-crystal-coin.png",
+  "path": "",
+  "defaultUsername": "",
+  "defaultPassword": "",
+  "deterministicPassword": true,
+  "storage": {"dataRoot": "data"},
+  "backupIgnore": ["data/chain/*"]
+}

@@ -12,6 +12,9 @@ GENESIS = '000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f'
 SETTINGS_LOCK = threading.Lock()
 NODE = Path(os.environ.get('BTC_NODE_DATA', '/node'))
 DEFAULT_PRUNE_MIB = 10240
+NODE_RPC_METHODS = {'getblockchaininfo', 'getblockhash', 'getblockheader', 'getnetworkinfo',
+                    'getnetworkhashps', 'getblocktemplate', 'validateaddress', 'getpeerinfo',
+                    'getaddednodeinfo', 'addnode', 'disconnectnode'}
 def chain_identity(rpc=None, height=None):
     rpc = node_rpc if rpc is None else rpc
     return rpc('getblockhash', 0) == GENESIS
@@ -65,10 +68,7 @@ def save_node_settings(directory, prune_mib, rpc=None):
 
 
 def node_rpc(method, *params):
-    allowed = {'getblockchaininfo', 'getblockhash', 'getblockheader', 'getnetworkinfo',
-               'getnetworkhashps', 'getblocktemplate', 'validateaddress',
-               'getpeerinfo', 'getaddednodeinfo', 'addnode', 'disconnectnode'}
-    if method not in allowed:
+    if method not in NODE_RPC_METHODS:
         raise ValueError('RPC method not allowed')
     auth = base64.b64encode((NODE / '.cookie').read_bytes().strip()).decode()
     request = urllib.request.Request('http://127.0.0.1:18478',

@@ -82,7 +82,11 @@ function render(d){
  if(!d.fresh){d={...d,ledger_available:false,windows:{},workers:[],shares:[],display_shares:[],candidates:[],peak_windows:{},ledger_confirmed_blocks:null,network_difficulty:null,pool_hashrate:null,estimates:{},node:{}}}
  if(!d.ledger_available){d={...d,windows:{},workers:[],shares:[],display_shares:[],candidates:[],peak_windows:{},ledger_confirmed_blocks:null}}
  lastSnapshot=d;
- text('asic-endpoint','stratum+tcp://'+(d.lan_host||'umbrel.local')+':3338');
+ const {stratumPort, stratumHighPort}=document.documentElement.dataset;
+ const host=d.lan_host||(stratumPort?location.hostname:'umbrel.local');
+ const endpointHost=host.includes(':')&&!host.startsWith('[')?'['+host+']':host;
+ text('asic-endpoint','stratum+tcp://'+endpointHost+':'+(stratumPort||'3338'));
+ text('rental-endpoint','stratum+tcp://'+endpointHost+':'+(stratumHighPort||'4338'));
  const n=d.node||{},w=d.windows||{},five=w['300']||{},fifteen=w['900']||{};
  text('blocks',number(n.blocks));text('headers',number(n.headers));text('peers',number(n.connections));text('free',storage(n.disk_free));text('progress-text',n.verification==null?'—':number(n.verification)+'%');$('progress').value=n.verification||0;
  const ready=d.fresh&&d.mining_ready;

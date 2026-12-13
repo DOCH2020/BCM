@@ -16,6 +16,8 @@ from urllib.parse import parse_qs, urlsplit
 from common import GENESIS, NODE, load_settings, node_rpc, chain_identity
 
 ROOT = Path(__file__).parent
+MINING_ONLY = os.environ.get('BTC_MINING_ONLY') == '1'
+BABEL_ASSETS = {'index.html', 'babel.css', 'babel.js', 'babel_core.js'}
 POOL = Path(os.environ.get('BTC_POOL_DATA', '/pool'))
 TELEMETRY = Path(os.environ.get('BTC_TELEMETRY', '/telemetry'))
 SETTINGS = Path(os.environ.get('BTC_SETTINGS', '/settings'))
@@ -37,12 +39,15 @@ def database():
         name TEXT, accepted INTEGER, difficulty REAL, proof REAL, reason TEXT);
       CREATE INDEX IF NOT EXISTS share_time ON shares(ts);
       CREATE INDEX IF NOT EXISTS share_address_proof ON shares(address,accepted,proof DESC);
-      CREATE TABLE IF NOT EXISTS babel_records(address TEXT PRIMARY KEY,proof REAL NOT NULL);
       CREATE TABLE IF NOT EXISTS smasher_cycles(hash TEXT PRIMARY KEY, reset_at REAL NOT NULL);
       CREATE TABLE IF NOT EXISTS tip(id INTEGER PRIMARY KEY, hash TEXT, height INTEGER, observed REAL);
-      CREATE TABLE IF NOT EXISTS babel_achievements(scope TEXT,level INTEGER,earned_at REAL,
-        proof REAL,network_difficulty REAL,PRIMARY KEY(scope,level));
     ''')
+    if not MINING_ONLY:
+        db.executescript('''
+          CREATE TABLE IF NOT EXISTS babel_records(address TEXT PRIMARY KEY,proof REAL NOT NULL);
+          CREATE TABLE IF NOT EXISTS babel_achievements(scope TEXT,level INTEGER,earned_at REAL,
+            proof REAL,network_difficulty REAL,PRIMARY KEY(scope,level));
+        ''')
     return db
 
 
@@ -80,7 +85,7 @@ def ingest(db):
             db.execute('INSERT INTO shares(ts,address,name,accepted,difficulty,proof,reason) VALUES(?,?,?,?,?,?,?)',
                 (at, event.get('address'), str(event.get('address') or '')+'.'+str(event.get('worker') or ''), event.get('accepted') is True,
                  work, proof, event.get('reason')))
-            if event.get('accepted') is True and proof is not None and isinstance(event.get('address'),str):
+            if not MINING_ONLY and event.get('accepted') is True and proof is not None and isinstance(event.get('address'),str):
                 db.execute('INSERT INTO babel_records VALUES(?,?) ON CONFLICT(address) DO UPDATE SET proof=max(proof,excluded.proof)',
                     (event['address'],proof))
         db.execute('INSERT OR REPLACE INTO cursor VALUES(1,?,?)', (identity, stream.tell()))
@@ -149,11 +154,11 @@ def snapshot(address=''):
         result['display_shares'] = result['shares']  # UI filters before limiting visible rows
         record = db.execute('SELECT ts,proof,name FROM shares WHERE accepted=1 AND proof IS NOT NULL' + where + ' ORDER BY proof DESC LIMIT 1', args).fetchone()
         result['record_share'] = dict(ts=record['ts'], proof_difficulty=record['proof'], worker=record['name']) if record else None
-        # Only this installation's observed accepted proofs can unlock game floors.
-        thresholds = [.1,.25,.5,1,2,5,10,25,50,75,90,100]
-        levels = {row[0] for row in db.execute('SELECT level FROM babel_achievements WHERE scope=?',(address,))}
-        result['babel'] = dict(scope=address,history=ascent_history(db,address),unlocked=[level in levels for level in range(1,13)],
-            thresholds=thresholds,basis='best_accepted_proof_over_observed_network_difficulty')
+        if not MINING_ONLY:
+            thresholds = [.1,.25,.5,1,2,5,10,25,50,75,90,100]
+            levels = {row[0] for row in db.execute('SELECT level FROM babel_achievements WHERE scope=?',(address,))}
+            result['babel'] = dict(scope=address,history=ascent_history(db,address),unlocked=[level in levels for level in range(1,13)],
+                thresholds=thresholds,basis='best_accepted_proof_over_observed_network_difficulty')
         recent = [row for row in rows if row['ts'] >= now - 900]
         for name in sorted({row['name'] for row in recent if row['name']}):
             own = [row for row in rows if row['name'] == name]
@@ -228,7 +233,8 @@ def collect():
         pool, pool_fresh = {}, False
     with closing(database()) as db:
         ingest(db)
-        award_ascent(db,chain['difficulty'],template_ready and pool_fresh and pool.get('gate_ready'),now)
+        if not MINING_ONLY:
+            award_ascent(db,chain['difficulty'],template_ready and pool_fresh and pool.get('gate_ready'),now)
         tip = db.execute('SELECT * FROM tip WHERE id=1').fetchone()
         if not tip or tip['hash'] != chain['bestblockhash']:
             db.execute('INSERT OR REPLACE INTO tip VALUES(1,?,?,?)', (chain['bestblockhash'],chain['blocks'],now))
@@ -287,12 +293,25 @@ class Handler(BaseHTTPRequestHandler):
                 return
             payload, mime = json.dumps(snapshot(address),allow_nan=False).encode(), 'application/json'
         else:
-            name = 'index.html' if request.path == '/' else request.path.lstrip('/')
+            name = request.path.lstrip('/')
+            if request.path == '/':
+                name = 'mining.html' if MINING_ONLY else 'index.html'
             allowed = {p.name for p in ROOT.iterdir() if p.suffix in {'.html','.css','.js','.png','.webp'}}
-            if name not in allowed:
+            if name not in allowed or (MINING_ONLY and name in BABEL_ASSETS):
                 self.send_error(404)
                 return
             payload = (ROOT/name).read_bytes()
+            if name == 'mining.html':
+                link = b'<a href="/">\xe2\x86\x90 Babel Tower Ascend</a> / '
+                if MINING_ONLY:
+                    link = b'<a href="/setup">Set up mining</a> / ' if load_settings(SETTINGS) is None else b''
+                    ports = (int(os.environ.get('BTC_STRATUM_PORT', '3338')),
+                             int(os.environ.get('BTC_STRATUM_HIGH_PORT', '4338')))
+                    replacements = {b'3338': str(ports[0]).encode(), b'4338': str(ports[1]).encode()}
+                    payload = re.sub(rb'\b(?:3338|4338)\b', lambda match: replacements[match[0]], payload)
+                    html = f'<html data-stratum-port="{ports[0]}" data-stratum-high-port="{ports[1]}" '
+                    payload = payload.replace(b'<html ', html.encode(), 1)
+                payload = payload.replace(b'<!-- app-navigation -->', link, 1)
             mime = mimetypes.guess_type(name)[0] or 'application/octet-stream'
         self.send_response(200)
         self.send_header('Content-Type',mime)

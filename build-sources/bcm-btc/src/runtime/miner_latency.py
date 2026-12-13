@@ -10,6 +10,9 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+STRATUM_PORTS = (int(os.environ.get('BTC_STRATUM_PORT', '3338')),
+                 int(os.environ.get('BTC_STRATUM_HIGH_PORT', '4338')))
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
@@ -68,7 +71,7 @@ def read_source(source, hosts, opener=None):
     result = {}
     for pool in pools:
         host = str(pool.get('host') or '').lower().rstrip('.')
-        if pool.get('connected') is not True or host not in hosts or pool.get('port') not in (3338, 4338): continue
+        if pool.get('connected') is not True or host not in hosts or pool.get('port') not in STRATUM_PORTS: continue
         user, ms = pool.get('user'), pool.get('latency_ms')
         if not isinstance(user, str) or '.' not in user: continue
         if isinstance(ms, bool) or not isinstance(ms, (int, float)) or not math.isfinite(ms) or ms < 0: continue

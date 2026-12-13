@@ -1,0 +1,80 @@
+x-service: &service
+  image: bcm-bitcoin-core:dev
+  platform: linux/amd64
+  user: "1000:1000"
+  init: true
+  read_only: true
+  restart: "on-failure:3"
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - "/tmp:rw,size=32m,mode=1777"
+  logging:
+    driver: json-file
+    options:
+      max-size: 5m
+      max-file: "2"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: bcm-bitcoin-core_node_1
+      APP_PORT: "8099"
+  storage_init:
+    <<: *service
+    user: "0:0"
+    entrypoint: [python3, /opt/bcm/init_storage.py]
+    command: []
+    network_mode: none
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    restart: "no"
+    mem_limit: 48m
+    volumes:
+      - ${APP_DATA_DIR}/data/chain:/node
+      - ${APP_DATA_DIR}/data/settings:/settings
+      - ${APP_DATA_DIR}/data/pool:/pool
+      - ${APP_DATA_DIR}/data/telemetry:/telemetry
+  node:
+    <<: *service
+    depends_on:
+      storage_init:
+        condition: service_completed_successfully
+    command: [node]
+    ports:
+      - "3339:3338/tcp"
+      - "4339:4338/tcp"
+    volumes:
+      - ${APP_DATA_DIR}/data/chain:/node
+      - ${APP_DATA_DIR}/data/settings:/settings:ro
+    cpus: 2
+    mem_limit: 3g
+    stop_grace_period: 180s
+  pool:
+    <<: *service
+    command: [pool]
+    network_mode: service:node
+    depends_on: [node]
+    volumes:
+      - ${APP_DATA_DIR}/data/chain:/node:ro
+      - ${APP_DATA_DIR}/data/settings:/settings:ro
+      - ${APP_DATA_DIR}/data/pool:/pool
+    mem_limit: 512m
+    stop_grace_period: 45s
+  dashboard:
+    <<: *service
+    command: [dashboard]
+    network_mode: service:node
+    depends_on: [node]
+    environment:
+      BCM_SETUP_PASSWORD: ${APP_PASSWORD:-}
+      BTC_LAN_HOST: ${DEVICE_DOMAIN_NAME:-umbrel.local}
+      BTC_DASHBOARD_PORT: "8099"
+      BTC_STRATUM_PORT: "3339"
+      BTC_STRATUM_HIGH_PORT: "4339"
+    volumes:
+      - ${APP_DATA_DIR}/data/chain:/node:ro
+      - ${APP_DATA_DIR}/data/settings:/settings
+      - ${APP_DATA_DIR}/data/pool:/pool:ro
+      - ${APP_DATA_DIR}/data/telemetry:/telemetry
+    cpus: 0.5
+    mem_limit: 384m
