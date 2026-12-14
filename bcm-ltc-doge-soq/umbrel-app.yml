@@ -11,6 +11,7 @@ repo: https://github.com/DOCH2020/BCM
 support: https://github.com/DOCH2020/BCM/issues
 port: 8100
 icon: https://raw.githubusercontent.com/DOCH2020/BCM/main/bcm-ltc-merged-icon-3d-v1.png
+gallery: []
 dependencies: []
 path: ""
 defaultUsername: ""
