@@ -1,0 +1,27 @@
+{
+  "manifestVersion": 2,
+  "id": "bcm-bitcoin-core",
+  "name": "BCM Bitcoin SOLO (Beta)",
+  "category": "Finance",
+  "version": "0.1.0-beta.1",
+  "tagline": "Your Bitcoin node and zero-fee SOLO pool",
+  "description": "Standalone Bitcoin mainnet node, zero-fee SOLO Stratum pool and mining dashboard with the BCM orange 3D crystal coin. Linux AMD64 beta.",
+  "developer": "Bluefields Cryptocurrency Mining",
+  "website": "https://github.com/DOCH2020/BCM",
+  "repo": "https://github.com/DOCH2020/BCM",
+  "support": "https://github.com/DOCH2020/BCM/issues",
+  "dependencies": [],
+  "port": 8099,
+  "icon": "https://raw.githubusercontent.com/DOCH2020/BCM/main/bcm-bitcoin-core-icon.png",
+  "path": "",
+  "defaultUsername": "",
+  "defaultPassword": "",
+  "deterministicPassword": true,
+  "storage": {
+    "dataRoot": "data"
+  },
+  "backupIgnore": [
+    "data/chain/*"
+  ],
+  "releaseNotes": "First BCM community-store beta. Includes the standalone Bitcoin mining dashboard, orange crystal BTC icon and selectable blockchain storage."
+}
