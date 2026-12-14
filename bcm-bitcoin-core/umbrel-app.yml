@@ -13,6 +13,7 @@
   "dependencies": [],
   "port": 8099,
   "icon": "https://raw.githubusercontent.com/DOCH2020/BCM/main/bcm-bitcoin-core-icon.png",
+  "gallery": [],
   "path": "",
   "defaultUsername": "",
   "defaultPassword": "",
