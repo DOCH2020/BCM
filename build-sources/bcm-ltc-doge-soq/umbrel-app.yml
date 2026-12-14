@@ -1,0 +1,22 @@
+manifestVersion: 2
+id: bcm-ltc-doge-soq
+name: BCM LTC + DOGE + SOQ (Beta)
+category: Finance
+version: 0.1.0-beta.1
+tagline: Three chains, one Scrypt miner, 0% SOLO
+description: Litecoin parent with Dogecoin and Soqucoin auxiliary chains. Includes three self-contained prunable nodes, direct SOLO payouts, per-chain mining dashboards and crystal coin artwork. Linux AMD64 beta.
+developer: Bluefields Cryptocurrency Mining
+website: https://github.com/DOCH2020/BCM
+repo: https://github.com/DOCH2020/BCM
+support: https://github.com/DOCH2020/BCM/issues
+port: 8100
+icon: https://raw.githubusercontent.com/DOCH2020/BCM/main/bcm-ltc-merged-icon-3d-v1.png
+dependencies: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+deterministicPassword: true
+storage:
+  dataRoot: data
+backupIgnore: ["data/ltc/*", "data/doge/*", "data/soq/*"]
+releaseNotes: First standalone three-chain package with separate app storage and ports.

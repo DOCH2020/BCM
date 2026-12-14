@@ -1,0 +1,56 @@
+name: Publish LTC DOGE SOQ test image
+
+on:
+  push:
+    branches: [test/ltc-doge-soq]
+    paths: [.github/workflows/publish-ltc-doge-soq-test.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ltc-doge-soq-test-beta1
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'DOCH2020/BCM' && github.ref == 'refs/heads/test/ltc-doge-soq'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/doch2020/bcm-ltc-doge-soq:0.1.0-beta.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Build and verify the standalone three-chain image
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 --network=none --tag "$IMAGE" build-sources/bcm-ltc-doge-soq
+          docker run --rm --network none --read-only --tmpfs /tmp \
+            --env PYTHONDONTWRITEBYTECODE=1 --env PYTHONPATH=/opt/bcm/src:/opt/bcm/src/runtime \
+            --entrypoint python3 "$IMAGE" -m unittest discover -s /opt/bcm/tests -v
+
+      - name: Publish the immutable test candidate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          if result=$(docker buildx imagetools inspect "$IMAGE" 2>&1); then
+            echo 'Beta.1 already exists. Its image will not be overwritten.'
+            exit 1
+          elif [[ "$result" != *'not found'* && "$result" != *'manifest unknown'* ]]; then
+            printf '%s\n' "$result" >&2
+            exit 1
+          fi
+          docker push "$IMAGE"
+          digest=$(docker buildx imagetools inspect "$IMAGE" --format '{{.Manifest.Digest}}')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf 'Published `%s@%s`.\n' "$IMAGE" "$digest" >> "$GITHUB_STEP_SUMMARY"
