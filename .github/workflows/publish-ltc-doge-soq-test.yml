@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ltc-doge-soq-test-beta1
+  group: ltc-doge-soq-test-beta2
   cancel-in-progress: false
 
 jobs:
@@ -21,7 +21,7 @@ jobs:
       contents: read
       packages: write
     env:
-      IMAGE: ghcr.io/doch2020/bcm-ltc-doge-soq:0.1.0-beta.1
+      IMAGE: ghcr.io/doch2020/bcm-ltc-doge-soq:0.1.0-beta.2
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -31,7 +31,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          docker build --platform linux/amd64 --network=none --tag "$IMAGE" build-sources/bcm-ltc-doge-soq
+          docker build --platform linux/amd64 --network=none --build-context artwork=. --tag "$IMAGE" build-sources/bcm-ltc-doge-soq
+          expected=$(sha256sum bcm-soq-icon-3d-v1.png | cut -d ' ' -f 1)
+          actual=$(docker run --rm --network none --entrypoint sha256sum "$IMAGE" /opt/bcm/src/dashboard/soq-coin.png | cut -d ' ' -f 1)
+          test "$expected" = "$actual"
           docker run --rm --network none --read-only --tmpfs /tmp \
             --env PYTHONDONTWRITEBYTECODE=1 --env PYTHONPATH=/opt/bcm/src:/opt/bcm/src/runtime \
             --entrypoint python3 "$IMAGE" -m unittest discover -s /opt/bcm/tests -v
@@ -44,7 +47,7 @@ jobs:
           set -euo pipefail
           printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           if result=$(docker buildx imagetools inspect "$IMAGE" 2>&1); then
-            echo 'Beta.1 already exists. Its image will not be overwritten.'
+            echo 'This beta tag already exists. Its image will not be overwritten.'
             exit 1
           elif [[ "$result" != *'not found'* && "$result" != *'manifest unknown'* ]]; then
             printf '%s\n' "$result" >&2

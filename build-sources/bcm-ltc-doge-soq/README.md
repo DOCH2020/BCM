@@ -16,10 +16,10 @@ This app has its own settings, chain directories and pool history. Running it al
 
 ## Build and validate
 
-From this directory on a Linux AMD64 Docker engine:
+From the BCM repository root on a Linux AMD64 Docker engine:
 
 ```sh
-docker build --network=none --tag bcm-ltc-doge-soq:dev .
+docker build --network=none --build-context artwork=. --tag bcm-ltc-doge-soq:dev build-sources/bcm-ltc-doge-soq
 docker run --rm --network none --read-only --tmpfs /tmp \
   --env PYTHONDONTWRITEBYTECODE=1 --env PYTHONPATH=/opt/bcm/src:/opt/bcm/src/runtime \
   --entrypoint python3 bcm-ltc-doge-soq:dev -m unittest discover -s /opt/bcm/tests -v

@@ -1,4 +1,4 @@
-"""Assign independent app ports without modifying the three-chain mining code."""
+"""Apply the standalone package's ports and dashboard artwork."""
 
 import json
 from pathlib import Path
@@ -24,3 +24,10 @@ for name, counts in (("app.js", (1, 0)), ("index.html", (2, 3))):
     if (low_count, high_count) != counts:
         raise ValueError(f"Unexpected Stratum port references in {name}")
     path.write_bytes(updated)
+
+dashboard_server = source / "runtime/web.py"
+original = dashboard_server.read_bytes()
+old_icon = b"('-coin.svg' if coin=='soq' else '-coin.png')"
+if original.count(old_icon) != 1:
+    raise ValueError("Unexpected Soqucoin icon reference in the base image")
+dashboard_server.write_bytes(original.replace(old_icon, b"'-coin.png'"))
