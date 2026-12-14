@@ -13,6 +13,19 @@ For BCM-authored work and upstream license terms, see the [ECX copyright notice]
 the [Bitcoin copyright notice](build-sources/bcm-btc/COPYRIGHT.md), and the
 license notices included with the applicable release.
 
+## New community-store betas
+
+| App | Version | ASIC / high difficulty | Dashboard |
+| --- | --- | --- | --- |
+| [BCM Bitcoin SOLO](bcm-bitcoin-core) | 0.1.0-beta.1 | 3339 / 4339 | 8099 |
+| [BCM LTC + DOGE + SOQ](bcm-ltc-doge-soq) | 0.1.0-beta.2 | 3403 / 4403 | 8100 |
+
+Bitcoin SOLO opens directly to the BTC mainnet mining dashboard with the orange crystal coin. It has its own app ID, `bcm-bitcoin-core`. [Build and validation notes](https://github.com/DOCH2020/BCM/tree/3c7dfb4a3e2cd0c838d7af40b173afdcc03e8f82/build-sources/bcm-bitcoin-core).
+
+The three-chain Scrypt beta uses Litecoin as the parent, with Dogecoin and Soqucoin as auxiliary chains and the 3D crystal SOQ coin on its dashboard. Its app ID is `bcm-ltc-doge-soq`. [Build and setup notes](https://github.com/DOCH2020/BCM/tree/5d9138cdea390405005b45e6639095625e5e8d2a/build-sources/bcm-ltc-doge-soq).
+
+Both betas were installed and opened on a Linux AMD64 Umbrel. Mining waits for full synchronization and payout setup. The listings use the same app IDs and pinned runtime images as the separate test catalogs, so an existing test installation can keep its app data.
+
 ## Independent SOQ SOLO app
 
 **BCM SOQ Node (Beta) 0.1.0-beta.4** runs one SOQ node and a 0% SOLO Scrypt pool without waiting for LTC or DOGE. Includes pruning, peer assistance, worker settings and the 3D SOQ coin. Dashboard 8095; ASIC/rentals 3402/4402. Linux AMD64 beta. See [setup and validation notes](bcm-soq/README.md).
