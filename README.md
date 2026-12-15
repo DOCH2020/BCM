@@ -22,6 +22,12 @@ The three-chain Scrypt beta uses Litecoin as the parent, with Dogecoin and Soquc
 
 Both betas were installed and opened on a Linux AMD64 Umbrel. Mining waits for full synchronization and payout setup. The listings use the same app IDs and pinned runtime images as the separate test catalogs, so an existing test installation can keep its app data.
 
+## Bitcoin SV SOLO development release
+
+[BCM Bitcoin SV SOLO](bcm-bsv) provides a pruned SV Node 1.2.3 and a zero-fee, wallet-free SHA-256 SOLO pool. Dashboard `8110`, ASIC `3410`, and high-difficulty Stratum `4410`. Review hardware before enabling mainnet sync. For pruned mining, upstream recommends 10 cores / 20 threads, 64 GB RAM and 64 GB swap, a 1 TB SSD, and symmetric gigabit networking. [SV Node requirements](https://bsvblockchain.com/docs/nodes/sv-node/installation/#check-the-system-requirements)
+
+Two SV Nodes accepted a Stratum-mined block in isolated regtest. The test verified a full miner payout. Native Umbrel validation, mainnet sync, and live ASIC testing are pending. [Build and validation notes](https://github.com/DOCH2020/BCM/tree/00e987433cc71d24483109f57c764ab4bfc02f9c/build-sources/bcm-bsv)
+
 ## Independent SOQ SOLO app
 
 **BCM SOQ Node (Beta) 0.1.0-beta.4** runs one SOQ node and a 0% SOLO Scrypt pool without waiting for LTC or DOGE. Includes pruning, peer assistance, worker settings and the 3D SOQ coin. Dashboard 8095; ASIC/rentals 3402/4402. Linux AMD64 beta. See [setup and validation notes](bcm-soq/README.md).
