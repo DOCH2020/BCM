@@ -1,0 +1,79 @@
+x-restricted: &restricted
+  platform: linux/amd64
+  user: "1000:1000"
+  init: true
+  read_only: true
+  restart: "on-failure:3"
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - "/tmp:rw,size=64m,mode=1777"
+  logging:
+    driver: json-file
+    options:
+      max-size: 5m
+      max-file: "2"
+
+x-app: &app
+  <<: *restricted
+  image: ghcr.io/doch2020/bcm-bsv:0.1.0-dev.1@sha256:1fea120b744f46c097ac3f0499ea5aeb558974cbf29c36b1917556964f3977f3
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: bcm-bsv_node_1
+      APP_PORT: "8110"
+  storage_init:
+    <<: *app
+    user: "0:0"
+    entrypoint: [python3, /opt/bcm/bsv/init_storage.py]
+    command: []
+    network_mode: none
+    restart: "no"
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    volumes:
+      - ${APP_DATA_DIR}/data/chain:/node
+      - ${APP_DATA_DIR}/data/settings:/settings
+      - ${APP_DATA_DIR}/data/pool:/pool
+  node:
+    <<: *restricted
+    image: docker.io/bitcoinsv/bitcoin-sv:1.2.3@sha256:d96fe4786a00e5fc10bc9e0e76a6006376f9472d4eb74d07e4c1e0d019493d33
+    depends_on:
+      storage_init:
+        condition: service_completed_successfully
+    entrypoint: [/bin/sh, -ec]
+    command:
+      - |
+        while [ ! -f /settings/bsv.conf ]; do sleep 2; done
+        exec bitcoind -datadir=/node -conf=/settings/bsv.conf
+    environment:
+      HOME: /node
+    ports:
+      - "3410:3410/tcp"
+      - "4410:4410/tcp"
+    volumes:
+      - ${APP_DATA_DIR}/data/chain:/node
+      - ${APP_DATA_DIR}/data/settings:/settings:ro
+    stop_grace_period: 180s
+  pool:
+    <<: *app
+    command: [pool]
+    network_mode: service:node
+    depends_on: [node]
+    mem_limit: 1g
+    volumes:
+      - ${APP_DATA_DIR}/data/chain:/node:ro
+      - ${APP_DATA_DIR}/data/settings:/settings:ro
+      - ${APP_DATA_DIR}/data/pool:/pool
+  dashboard:
+    <<: *app
+    command: [dashboard]
+    network_mode: service:node
+    depends_on: [node]
+    mem_limit: 256m
+    environment:
+      BCM_SETUP_PASSWORD: ${APP_PASSWORD:?Umbrel app password required}
+    volumes:
+      - ${APP_DATA_DIR}/data/chain:/node:ro
+      - ${APP_DATA_DIR}/data/settings:/settings
+      - ${APP_DATA_DIR}/data/pool:/pool:ro
