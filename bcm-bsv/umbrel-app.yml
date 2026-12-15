@@ -21,7 +21,7 @@
   "backupIgnore": [
     "data/chain/*"
   ],
-  "icon": "https://raw.githubusercontent.com/DOCH2020/BCM/main/bcm-bsv-icon.png",
+  "icon": "https://raw.githubusercontent.com/DOCH2020/BCM/main/bcm-bsv-dragon-icon.png",
   "releaseNotes": "First development listing. Includes pruned storage setup with hardware requirements, verified-chain mining readiness, private node RPC and wallet-free SOLO payouts.",
   "submitter": "DOCH2020",
   "defaultUsername": "",
