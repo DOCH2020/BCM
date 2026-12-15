@@ -6,6 +6,12 @@ from bcm import btc_solo_builder as B
 DIFF1=B.target(0x1d00ffff)
 
 class Runtime(Transport):
+    coin = 'btc'
+    builder = B
+    template_request = {'rules': ['segwit']}
+    refresh_interval = .5
+    retained_jobs = 32
+
     def __init__(self,config,backend=None):
         super().__init__(config,backend or RPC(config))
         self.tip_changed=asyncio.Event()
@@ -43,7 +49,7 @@ class Runtime(Transport):
                 self.tip_changed.clear()
                 await self.tick()
                 # New blocks wake immediately. Polling repairs lost ZMQ messages.
-                try:await asyncio.wait_for(self.tip_changed.wait(),.5)
+                try:await asyncio.wait_for(self.tip_changed.wait(),self.refresh_interval)
                 except asyncio.TimeoutError:pass
                 if watcher.done():watcher.result()
         finally:
@@ -77,25 +83,32 @@ class Runtime(Transport):
     def submission_error_code(self,reason):
         return {'unknown_job':21,'stale':21,'duplicate':22,'low_difficulty':23,'unauthorized':24}.get(reason,20)
 
+    async def verify_chain(self):
+        info=await self.call(self.coin,'getblockchaininfo')
+        network=self.config.get('network','main')
+        if info.get('chain')!=network or info.get('initialblockdownload') is not False or info['blocks']!=info['headers']:
+            raise ValueError('node_not_synced')
+        if network=='main' and await self.call(self.coin,'getblockhash',[0])!='000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f':
+            raise ValueError('wrong_bitcoin_genesis')
+
     async def initialize(self):
-        fee=self.config['fees']['btc']
-        if await self.validate('btc',fee['address'])!=fee['script']:raise ValueError('fee mismatch')
+        fee=self.config['fees'][self.coin]
+        if await self.validate(self.coin,fee['address'])!=fee['script']:raise ValueError('fee mismatch')
         await self.tick()
+        if not self.ready:return
         for coin,hash_,block,payout in self.db.execute('SELECT coin,hash,block,payout FROM candidates WHERE result IS NULL').fetchall():
             saved=json.loads(payout)
-            if coin!='btc' or saved.get('fee_script')!=fee['script']:raise ValueError('candidate payout policy changed')
-            result=await self.call('btc','submitblock',[block]);self.db.execute('UPDATE candidates SET result=? WHERE coin=? AND hash=?',(json.dumps(result),coin,hash_));self.db.commit()
+            if coin!=self.coin or saved.get('fee_script')!=fee['script']:raise ValueError('candidate payout policy changed')
+            result=await self.call(self.coin,'submitblock',[block]);self.db.execute('UPDATE candidates SET result=? WHERE coin=? AND hash=?',(json.dumps(result),coin,hash_));self.db.commit()
 
     async def tick(self):
         try:
             if time.time()-self.last_sync_check>=15:
-                info=await self.call('btc','getblockchaininfo')
-                if info.get('chain')!=self.config.get('network','main') or info.get('initialblockdownload') is not False or info['blocks']!=info['headers']:raise ValueError('node_not_synced')
-                if self.config.get('network','main')=='main' and await self.call('btc','getblockhash',[0])!='000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f':raise ValueError('wrong_bitcoin_genesis')
+                await self.verify_chain()
                 self.last_sync_check=time.time()
-            template=await self.call('btc','getblocktemplate',[{'rules':['segwit']}])
-            fee=self.config['fees']['btc'];auth=Payout('btc',fee['address'],fee['script'],fee['address'],fee['script'])
-            await asyncio.to_thread(B.prepare,template,auth)
+            template=await self.call(self.coin,'getblocktemplate',[self.template_request])
+            fee=self.config['fees'][self.coin];auth=Payout(self.coin,fee['address'],fee['script'],fee['address'],fee['script'])
+            await asyncio.to_thread(self.builder.prepare,template,auth)
             now=time.time();changed=self.templates is None or template['previousblockhash']!=self.templates[0]['previousblockhash']
             self.templates=(template,);self.observed=now;self.ready=True;self.reason=None
             for session in list(self.clients.values()):
@@ -109,10 +122,10 @@ class Runtime(Transport):
 
     async def refresh_metrics(self):
         try:
-            peers,rate=await asyncio.gather(self.call('btc','getconnectioncount'),self.call('btc','getnetworkhashps',[120,-1]))
-            self.node_metrics={'at':time.time(),'btc':{'peers':peers,'networkHashrate':rate}}
+            peers,rate=await asyncio.gather(self.call(self.coin,'getconnectioncount'),self.call(self.coin,'getnetworkhashps',[120,-1]))
+            self.node_metrics={'at':time.time(),self.coin:{'peers':peers,'networkHashrate':rate}}
             for hash_, in self.db.execute("SELECT hash FROM candidates WHERE result='null'").fetchall():
-                header=await self.call('btc','getblockheader',[hash_]);self.db.execute('UPDATE candidates SET confirmations=? WHERE coin=? AND hash=?',(header['confirmations'],'btc',hash_))
+                header=await self.call(self.coin,'getblockheader',[hash_]);self.db.execute('UPDATE candidates SET confirmations=? WHERE coin=? AND hash=?',(header['confirmations'],self.coin,hash_))
             self.db.commit()
         except Exception:pass
 
@@ -145,7 +158,7 @@ class Runtime(Transport):
             return True
         address,dot,worker=user.rpartition('.')
         if not dot or not re.fullmatch('[A-Za-z0-9]{14,128}',address) or not re.fullmatch('[A-Za-z0-9_-]{1,32}',worker):return deny('worker_format')
-        try:script=await self.validate('btc',address)
+        try:script=await self.validate(self.coin,address)
         except ValueError:return deny('address_validation')
         if password!='x':
             hint=re.fullmatch(r'd=([0-9]+(?:\.[0-9]+)?)(?:,md=([0-9]+(?:\.[0-9]+)?))?',password)
@@ -153,14 +166,14 @@ class Runtime(Transport):
             start=float(hint[1]);floor=float(hint[2]) if hint[2] else session['minimum']
             if not session['minimum']<=floor<=start<=session['maximum']:return deny('difficulty_hint_range')
             session['difficulty']=start;session['minimum']=floor
-        fee=self.config['fees']['btc'];session.update(auth=Payout('btc',address,script,fee['address'],fee['script']),username=user,address=address,worker=worker,retarget_at=time.monotonic(),interval_shares=0,interval_work=0,authorization_key=(user,password),authorization_attempts=0)
+        fee=self.config['fees'][self.coin];session.update(auth=Payout(self.coin,address,script,fee['address'],fee['script']),username=user,address=address,worker=worker,retarget_at=time.monotonic(),interval_shares=0,interval_work=0,authorization_key=(user,password),authorization_attempts=0)
         self.log({'event':'authorized','worker':worker,'profile':session['profile'],'extranonce2_size':self.extranonce2_size,'version_rolling':bool(session.get('version_mask'))});return True
 
     async def issue(self,session):
         async with session.setdefault('issue_lock',asyncio.Lock()):
             if not self.ready or time.time()-self.observed>15:return
             for _ in range(3):
-                template=self.templates[0];job=await asyncio.to_thread(B.prepare,template,session['auth'])
+                template=self.templates[0];job=await asyncio.to_thread(self.builder.prepare,template,session['auth'])
                 if template['previousblockhash']==self.templates[0]['previousblockhash']:break
             else:return
             if not self.ready or time.time()-self.observed>15:return
@@ -169,7 +182,7 @@ class Runtime(Transport):
             while job_id in session['jobs']:job_id=secrets.token_hex(4)
             difficulty=session['difficulty'];clean=session.pop('force_clean',False) or session.get('last_parent')!=template['previousblockhash']
             session['jobs'][job_id]=(job,template,difficulty,time.time(),set())
-            while len(session['jobs'])>32:session['jobs'].popitem(last=False)
+            while len(session['jobs'])>self.retained_jobs:session['jobs'].popitem(last=False)
             previous=b''.join(job.parent_previous[i:i+4][::-1] for i in range(0,32,4))
             await self.send(session,[{'id':None,'method':'mining.set_difficulty','params':[difficulty]},{'id':None,'method':'mining.notify','params':[job_id,previous.hex(),job.cb1.hex(),job.cb2.hex(),[x.hex() for x in job.branch],f'{job.parent_version:08x}',f'{job.parent_bits:08x}',f'{job.parent_time:08x}',clean]}])
             session['last_job']=time.time();session['last_parent']=template['previousblockhash']
@@ -189,7 +202,7 @@ class Runtime(Transport):
                 if time.time()-created>60 or template['previousblockhash']!=parent:continue
                 if bits is not None:job=replace(job,parent_version=(job.parent_version&~mask)|(bits&mask))
                 try:
-                    _,proof=B.assemble(job,session['en'],bytes.fromhex(params[2]),int(params[3],16),int(params[4],16));checked+=1
+                    _,proof=self.builder.assemble(job,session['en'],bytes.fromhex(params[2]),int(params[3],16),int(params[4],16),candidate_only=True);checked+=1
                     if proof['value']<=int(DIFF1/difficulty):matches.append(identifier)
                 except ValueError:pass
             return {'checked_local_jobs':checked,'matching_local_jobs':matches}
@@ -220,14 +233,14 @@ class Runtime(Transport):
                         required=int(template.get('vbrequired',0))
                         if version&required!=required:raise ValueError('reserved version bits changed')
                         job=replace(job,parent_version=version)
-                    block,proof=await asyncio.to_thread(B.assemble,job,session['en'],bytes.fromhex(params[2]),int(params[3],16),int(params[4],16),candidate_only=True)
+                    block,proof=await asyncio.to_thread(self.builder.assemble,job,session['en'],bytes.fromhex(params[2]),int(params[3],16),int(params[4],16),candidate_only=True)
                     accepted=proof['value']<=int(DIFF1/difficulty);reason='accepted' if accepted else 'low_difficulty'
                     if proof['candidate'] and template['previousblockhash']==self.templates[0]['previousblockhash']:
                         payout=session['auth'];values={'miner_units':job.payouts[0],'fee_units':job.payouts[1],'miner_script':payout.miner_script,'fee_script':payout.fee_script,'address':session['address'],'worker':session['worker']}
-                        self.db.execute('INSERT OR IGNORE INTO candidates(coin,hash,created,height,block,payout,result) VALUES(?,?,?,?,?,?,NULL)',('btc',proof['hash'],time.time(),template['height'],block.hex(),json.dumps(values)));self.db.commit()
+                        self.db.execute('INSERT OR IGNORE INTO candidates(coin,hash,created,height,block,payout,result) VALUES(?,?,?,?,?,?,NULL)',(self.coin,proof['hash'],time.time(),template['height'],block.hex(),json.dumps(values)));self.db.commit()
                         try:
-                            result=await self.call('btc','submitblock',[block.hex()]);self.db.execute('UPDATE candidates SET result=? WHERE coin=? AND hash=?',(json.dumps(result),'btc',proof['hash']));self.db.commit();self.log({'event':'candidate_result','coin':'btc','hash':proof['hash'],'result':result})
-                        except Exception:self.log({'event':'candidate_rpc_failed','coin':'btc','hash':proof['hash']})
+                            result=await self.call(self.coin,'submitblock',[block.hex()]);self.db.execute('UPDATE candidates SET result=? WHERE coin=? AND hash=?',(json.dumps(result),self.coin,proof['hash']));self.db.commit();self.log({'event':'candidate_result','coin':self.coin,'hash':proof['hash'],'result':result})
+                        except Exception:self.log({'event':'candidate_rpc_failed','coin':self.coin,'hash':proof['hash']})
                 except ValueError:reason='invalid_share'
         session['accepted' if accepted else 'rejected']+=1;self.counts['accepted' if accepted else 'rejected']+=1
         if accepted:
@@ -257,7 +270,7 @@ class Runtime(Transport):
         workers=[{k:s.get(k) for k in ['address','worker','profile','difficulty','minimum','accepted','rejected']} for s in self.clients.values() if s.get('auth')]
         nodes={}
         if self.templates:
-            t=self.templates[0];nodes={'btc':{'rpcAvailable':self.ready,'synced':self.ready,'templateReady':self.ready,'blocks':t['height']-1,'headers':t['height']-1,'difficulty':DIFF1/B.target(int(t['bits'],16)),'blockReward':t['coinbasevalue']/1e8,**self.node_metrics.get('btc',{})}}
+            t=self.templates[0];nodes={self.coin:{'rpcAvailable':self.ready,'synced':self.ready,'templateReady':self.ready,'blocks':t['height']-1,'headers':t['height']-1,'difficulty':DIFF1/B.target(int(t['bits'],16)),'blockReward':t['coinbasevalue']/1e8,**self.node_metrics.get(self.coin,{})}}
         atomic(self.directory/'status.json',{'generated_at':time.time(),'source_at':self.observed,'network':self.config.get('network','main'),'algorithm':'sha256d','gate_ready':self.ready and time.time()-self.observed<=15,'reason':self.reason,'pid':os.getpid(),'workers':workers,'counters':self.counts,'nodes':nodes,'ports':self.config['ports'],'custody':'direct_coinbase_100_0','wallet_payouts_enabled':False})
 
 if __name__=='__main__':

@@ -1,0 +1,14 @@
+*
+!bcm-bsv/
+!bcm-bsv/src/
+!bcm-bsv/src/**
+!bcm-bsv/tests/
+!bcm-bsv/tests/**
+!bcm-btc/
+!bcm-btc/src/
+!bcm-btc/src/bcm/
+!bcm-btc/src/bcm/btc_solo_builder.py
+!bcm-btc/src/bcm/btc_solo_runtime.py
+!bcm-btc/src/bcm/btc_transport.py
+!bcm-btc/tests/
+!bcm-btc/tests/**

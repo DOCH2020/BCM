@@ -1,0 +1,15 @@
+:root {color-scheme: dark; font: 16px/1.55 system-ui, sans-serif; color: #f4f1ea; background: #0c1015;}
+* {box-sizing: border-box;}
+main {max-width: 54rem; margin: 2.5rem auto; padding: 0 1rem;}
+header {border-bottom: 2px solid #dba640; margin-bottom: 1.2rem; padding-bottom: .7rem;}
+h1, h2, p {margin: .25rem 0 .65rem;}
+section {background: #131920; border: 1px solid #73531e; border-radius: .65rem; padding: 1.15rem; margin: .85rem 0;}
+dl {display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; margin: .8rem 0 0;}
+dt {color: #c5c1b8;}
+dd {margin: 0; font-weight: 650; overflow-wrap: anywhere;}
+label {display: block; margin-top: .65rem;}
+label.check {margin: .85rem 0;}
+input:not([type="checkbox"]) {display: block; width: min(100%, 30rem); background: #0c1015; border: 1px solid #8a775a; border-radius: .35rem; padding: .55rem; color: inherit; font: inherit;}
+button {background: #e4ad41; color: #151008; border: 0; border-radius: .35rem; font: inherit; font-weight: 650; padding: .5rem .85rem; margin-top: .65rem; cursor: pointer;}
+button:disabled {opacity: .55; cursor: wait;}
+code {color: #f6c86f;}

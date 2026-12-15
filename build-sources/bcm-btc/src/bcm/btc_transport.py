@@ -12,16 +12,24 @@ POOL_RPC_METHODS = {
 class RPC:
     def __init__(self,config):self.config=config
     def __call__(self,coin,method,params=None):
-        if coin!='btc' or method not in POOL_RPC_METHODS:raise ValueError('Bitcoin RPC method not allowed')
-        conf=self.config['nodes']['btc']
+        if coin!=self.config.get('coin','btc') or method not in POOL_RPC_METHODS:raise ValueError('Bitcoin RPC method not allowed')
+        conf=self.config['nodes'][coin]
         if not conf['url'].startswith('http://127.0.0.1:'):raise ValueError('local RPC only')
         auth=pathlib.Path(conf['cookie']).read_text().strip()
         req=urllib.request.Request(conf['url'],data=json.dumps({'id':1,'method':method,'params':params or []}).encode(),headers={'Authorization':'Basic '+base64.b64encode(auth.encode()).decode()})
         opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        def decode(response):
+            limit = conf.get('response_limit')
+            if limit is None:
+                return json.load(response)
+            payload = response.read(limit + 1)
+            if len(payload) > limit:
+                raise ValueError('Bitcoin RPC response exceeded limit')
+            return json.loads(payload)
         try:
-            with opener.open(req,timeout=20 if method=='getblockchaininfo' else 5) as response:data=json.load(response)
+            with opener.open(req,timeout=20 if method=='getblockchaininfo' else 5) as response:data=decode(response)
         except urllib.error.HTTPError as error:
-            with error:data=json.load(error)
+            with error:data=decode(error)
         if data.get('error'):raise ValueError('Bitcoin RPC rejected '+method)
         return data['result']
 

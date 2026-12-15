@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BCM Bitcoin SV SOLO</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>BCM Bitcoin SV SOLO</h1>
+    <p>Bitcoin SV mainnet · SHA-256 · 0% pool fee</p>
+  </header>
+  <section>
+    <h2>Node status</h2>
+    <p id="status" aria-live="polite">Connecting to the dashboard…</p>
+    <dl>
+      <div><dt>Validated blocks</dt><dd id="blocks">—</dd></div>
+      <div><dt>Known headers</dt><dd id="headers">—</dd></div>
+      <div><dt>Active workers</dt><dd id="workers">—</dd></div>
+      <div><dt>Accepted shares</dt><dd id="shares">—</dd></div>
+    </dl>
+  </section>
+  <section>
+    <h2>Hardware for pruned mainnet mining</h2>
+    <ul>
+      <li>Linux AMD64 with 10 CPU cores and 20 threads</li>
+      <li>64 GB RAM and 64 GB swap</li>
+      <li>1 TB SSD and a symmetric 1 Gbit/s connection</li>
+    </ul>
+    <p>These are upstream mining recommendations. Leave capacity for other Umbrel apps. Initial sync still downloads and validates blocks. Chainstate and recent large blocks can take total disk use above the pruning target.</p>
+  </section>
+  <section id="setup">
+    <h2>Set up your node and pool</h2>
+    <label for="password">Umbrel app password</label>
+    <input id="password" type="password" autocomplete="off">
+    <form id="storage">
+      <label for="prune">Retained block-file target (MiB)</label>
+      <input id="prune" type="number" value="100000" min="551" max="16777216" required>
+      <label class="check"><input id="confirmed" type="checkbox" required> I reviewed the hardware requirements and am ready to start mainnet sync.</label>
+      <button>Save storage and start sync</button>
+    </form>
+    <form id="payout" hidden>
+      <label for="address">Your BSV receiving address</label>
+      <input id="address" maxlength="35" autocomplete="off" spellcheck="false" required>
+      <button>Save BSV receiving address</button>
+    </form>
+    <p id="result" aria-live="polite"></p>
+  </section>
+  <section>
+    <h2>Connect a miner</h2>
+    <p>Wait for the pool to show ready. Use your BSV receiving address followed by <code>.worker1</code> and password <code>x</code>.</p>
+    <dl>
+      <div><dt>ASIC</dt><dd><code id="asic">3410</code></dd></div>
+      <div><dt>High difficulty</dt><dd><code id="high">4410</code></dd></div>
+    </dl>
+  </section>
+</main>
+</body>
+</html>

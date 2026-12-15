@@ -51,7 +51,7 @@ def prepare(parent,authorization,extranonce2_size=8):
     return Job(ps[:pos],ps[pos+4+extranonce2_size:],branch_zero([h(ps)]+txids),parent['version'],hashfield(parent['previousblockhash']),int(parent['bits'],16),parent['curtime'],parent['mintime'],tuple(txs),(pm,pf),extranonce2_size)
 
 
-def assemble(job,extranonce1,extranonce2,ntime,nonce,now=None,candidate_only=False):
+def assemble(job,extranonce1,extranonce2,ntime,nonce,now=None,candidate_only=False,*,witness=True):
     if len(extranonce1)!=4 or len(extranonce2)!=job.extranonce2_size:raise ValueError('extranonce length')
     if type(ntime) is not int or not job.parent_mintime<=ntime<=(time.time() if now is None else now)+120 or ntime>job.parent_time+30:raise ValueError('invalid time')
     if type(nonce) is not int or not 0<=nonce<=0xffffffff:raise ValueError('invalid nonce')
@@ -63,6 +63,6 @@ def assemble(job,extranonce1,extranonce2,ntime,nonce,now=None,candidate_only=Fal
     candidate=value<=target(job.parent_bits)
     block=b''
     if candidate or not candidate_only:
-        full=stripped[:4]+b'\x00\x01'+stripped[4:-4]+b'\x01\x20'+bytes(32)+stripped[-4:]
+        full=(stripped[:4]+b'\x00\x01'+stripped[4:-4]+b'\x01\x20'+bytes(32)+stripped[-4:]) if witness else stripped
         block=header+compact(1+len(job.parent_transactions))+full+b''.join(job.parent_transactions)
     return block,{'hash':h(header)[::-1].hex(),'value':value,'candidate':candidate}

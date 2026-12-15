@@ -1,0 +1,20 @@
+{
+  "manifestVersion": 2,
+  "id": "bcm-bsv",
+  "name": "BCM Bitcoin SV SOLO (Development)",
+  "category": "Finance",
+  "version": "0.1.0-dev",
+  "tagline": "Pruned Bitcoin SV node and zero-fee SOLO mining",
+  "description": "Standalone Bitcoin SV node and 0% SOLO SHA-256 mining pool. Linux AMD64. Upstream pruned mining guidance calls for 10 cores / 20 threads, 64 GB RAM plus 64 GB swap, a 1 TB SSD and gigabit networking. Review hardware before starting mainnet. Development package.",
+  "developer": "Bluefields Cryptocurrency Mining",
+  "website": "https://github.com/DOCH2020/BCM",
+  "repo": "https://github.com/DOCH2020/BCM",
+  "support": "https://github.com/DOCH2020/BCM/issues",
+  "port": 8110,
+  "gallery": [],
+  "dependencies": [],
+  "path": "",
+  "deterministicPassword": true,
+  "storage": {"dataRoot": "data"},
+  "backupIgnore": ["data/chain/*"]
+}

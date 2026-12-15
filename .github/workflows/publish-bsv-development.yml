@@ -1,0 +1,65 @@
+name: Publish Bitcoin SV SOLO development image
+
+on:
+  push:
+    branches: [release/bsv-image]
+    paths: [.github/workflows/publish-bsv-development.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bsv-development-1
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'DOCH2020/BCM' && github.ref == 'refs/heads/release/bsv-image'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/doch2020/bcm-bsv:0.1.0-dev.1
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Build and test on Linux AMD64
+        shell: bash
+        working-directory: build-sources
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 --network none --target regtest \
+            -f bcm-bsv/Dockerfile -t bcm-bsv:regtest .
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,exec,size=512m \
+            --entrypoint sh bcm-bsv:regtest -c '
+              python3 /opt/bcm/bsv/tests/bsv_regtest.py &&
+              python3 -m unittest discover -s /opt/bcm/btc-tests &&
+              python3 /opt/bcm/btc-tests/btc_regtest_e2e.py /opt/bcm/src'
+          docker build --platform linux/amd64 --network none --target package \
+            --label "org.opencontainers.image.source=https://github.com/DOCH2020/BCM" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=0.1.0-dev.1" \
+            -f bcm-bsv/Dockerfile -t "$IMAGE" .
+
+      - name: Publish the immutable development package
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          if result=$(docker buildx imagetools inspect "$IMAGE" 2>&1); then
+            printf '%s already exists and will not be overwritten.\n' "$IMAGE" >&2
+            exit 1
+          elif [[ "$result" != *'not found'* && "$result" != *'manifest unknown'* ]]; then
+            printf '%s\n' "$result" >&2
+            exit 1
+          fi
+          docker push "$IMAGE"
+          digest=$(docker buildx imagetools inspect "$IMAGE" --format '{{.Manifest.Digest}}')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf 'Published `%s@%s`.\n' "$IMAGE" "$digest" >> "$GITHUB_STEP_SUMMARY"
