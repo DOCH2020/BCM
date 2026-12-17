@@ -80,13 +80,8 @@ def poll_node():
     if CHAIN == "rvn":
         auth = base64.b64encode((NODE / ".cookie").read_bytes().strip()).decode()
         headers["Authorization"] = "Basic " + auth
-    data = json.dumps({"jsonrpc": "2.0", "id": 1, "method": PROFILE["method"], "params": []}).encode()
-    request = Request(f"http://127.0.0.1:{PROFILE['rpc_port']}/json_rpc" if CHAIN == "xmr"
-                      else f"http://127.0.0.1:{PROFILE['rpc_port']}/", data=data, headers=headers)
-    with OPENER.open(request, timeout=3) as response:
-        payload = json.loads(response.read(256 * 1024))
-    result = payload.get("result")
-    if payload.get("error") or not isinstance(result, dict):
+    result = call_rpc(PROFILE["method"], headers)
+    if not isinstance(result, dict):
         return {}
     if CHAIN == "xmr":
         height = result["height"]
@@ -96,16 +91,30 @@ def poll_node():
         return {
             "height": height, "network_height": network_height,
             "progress": height / network_height if network_height else None,
-            "synced": synced,
+            "synced": synced, "peers": peers, "chain_id": result.get("nettype"),
             "waiting_for_peers": peers == 0,
         }
+    try:
+        peers = call_rpc("getconnectioncount", headers)
+    except (OSError, ValueError):
+        peers = None
     return {
         "height": result["blocks"], "network_height": result["headers"],
         "progress": result["verificationprogress"],
         # Ravencoin does not report an IBD flag. Require a recent tip and matching headers.
-        "synced": result["mediantime"] >= time.time() - 24 * 60 * 60 and result["blocks"] == result["headers"],
+        "synced": peers != 0 and result["mediantime"] >= time.time() - 24 * 60 * 60 and result["blocks"] == result["headers"],
+        "peers": peers, "waiting_for_peers": peers == 0, "chain_id": result.get("chain"),
         "pruned": result["pruned"],
     }
+
+
+def call_rpc(method, headers):
+    data = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": []}).encode()
+    path = "/json_rpc" if CHAIN == "xmr" else "/"
+    request = Request(f"http://127.0.0.1:{PROFILE['rpc_port']}{path}", data=data, headers=headers)
+    with OPENER.open(request, timeout=3) as response:
+        payload = json.loads(response.read(256 * 1024))
+    return None if payload.get("error") else payload.get("result")
 
 
 def poll_forever():
@@ -136,11 +145,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         route = urlsplit(self.path).path
-        page = "chipcoin.html" if CHAIN == "chc" else "index.html"
-        assets = {"/": (page, "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript"),
-                  "/style.css": ("style.css", "text/css"), "/coin.png": ("coin.png", "image/png")}
-        if CHAIN == "chc":
-            assets["/chipcoin.css"] = ("chipcoin.css", "text/css")
+        assets = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript"),
+                  "/style.css": ("style.css", "text/css"), "/bcm.css": ("bcm.css", "text/css"),
+                  "/bcm-logo.webp": ("bcm-logo.webp", "image/webp"), "/coin.png": ("coin.png", "image/png")}
         if route in assets:
             name, content_type = assets[route]
             self.respond(200, (ASSETS / name).read_bytes(), content_type)

@@ -14,8 +14,8 @@ Both apps use outbound peers and have a two-CPU and 3 GiB memory limit for the n
 From this directory, using Docker with Linux AMD64 support:
 
 ```sh
-docker build --platform linux/amd64 --target monero --tag bcm-xmr:dev .
-docker build --platform linux/amd64 --target ravencoin --tag bcm-rvn:dev .
+docker build --platform linux/amd64 --build-context bcm-theme=../bcm-btc/src/dashboard --target monero --tag bcm-xmr:dev .
+docker build --platform linux/amd64 --build-context bcm-theme=../bcm-btc/src/dashboard --target ravencoin --tag bcm-rvn:dev .
 ```
 
 The build verifies each downloaded daemon archive against its upstream SHA-256. The package folders hold the Umbrel manifest and Compose configuration, which expect the corresponding development image on the host. Umbrel supplies the authenticated app proxy and a deterministic app password. Open the dashboard through Umbrel and use that app password to start sync. This choice persists across restarts. RPC is bound to loopback inside the network namespace shared by the node and dashboard.

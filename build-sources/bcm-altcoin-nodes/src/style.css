@@ -1,16 +1,31 @@
-:root {color-scheme: dark; font: 16px/1.55 system-ui, sans-serif; background: #0e1218; color: #f4f2ef;}
-* {box-sizing: border-box;}
-main {max-width: 49rem; padding: 0 1rem; margin: 2.5rem auto;}
-header {display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem;}
-header img {width: 78px; height: 78px; object-fit: contain;}
-h1, h2, p {margin: .25rem 0 .6rem;}
-h1 {font-size: clamp(1.5rem, 4vw, 2.35rem);}
-section {padding: 1.25rem; margin: .85rem 0; background: #171d26; border: 1px solid #71582c; border-radius: .65rem;}
-progress {width: 100%; accent-color: #e3ad51;}
-dl {display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: .75rem; margin-bottom: 0;}
-dt {color: #c4c4ca;}
-dd {margin: 0; font-weight: 700;}
-label, input {display: block; margin-top: .5rem;}
-input {width: min(100%, 22rem); padding: .55rem; border: 1px solid #9b8a6a; border-radius: .35rem; font: inherit; color: inherit; background: #0e1218;}
-button {margin-top: .75rem; padding: .55rem .95rem; border: 0; border-radius: .35rem; color: #171107; background: #e3ad51; font: inherit; font-weight: 650; cursor: pointer;}
-button:disabled {opacity: .6; cursor: wait;}
+html[data-layout="node"] {
+  --line: var(--coin-line, #59646c);
+  --gold: var(--coin-accent, #d5dce1);
+  --polished-metal: linear-gradient(125deg, var(--line), var(--gold) 45%, var(--line));
+}
+html[data-chain="xmr"] {--coin-line: #b76335; --coin-accent: #ff9b58;}
+html[data-chain="rvn"] {--coin-line: #696dca; --coin-accent: #a4b6ff;}
+html[data-chain="chc"] {--coin-line: #23718a; --coin-accent: #79ddfa;}
+html[data-theme="light"][data-chain="xmr"] {--coin-line: #984a22; --coin-accent: #a13a12;}
+html[data-theme="light"][data-chain="rvn"] {--coin-line: #5961a4; --coin-accent: #3f4598;}
+html[data-theme="light"][data-chain="chc"] {--coin-line: #3d8496; --coin-accent: #155d74;}
+
+.node-strip.overview-tiles {grid-template-columns: repeat(4, minmax(0, 1fr));}
+.node-strip.metric-strip .tile {min-height: 6rem; text-align: left;}
+.node-strip .tile .eyebrow {text-transform: uppercase;}
+.node-strip .tile strong, .node-panels dd {font-variant-numeric: tabular-nums;}
+.hero h1 strong {font-weight: 750;}
+#sync-card progress {margin-top: .85rem;}
+#sync-card #status {margin: 0; color: var(--gold);}
+#sync-card[data-state="synced"] #status {color: var(--green);}
+.node-panels .rows {margin: .6rem 0 0;}
+.node-panels dd {margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere;}
+.node-panels dt, #pruning {font-size: 13px; color: var(--muted);}
+.node-setup {margin-top: .65rem;}
+.node-setup label {display: block; margin-bottom: .3rem; font-size: 13px;}
+.node-setup input {width: min(100%, 18rem); margin-right: .35rem;}
+.node-setup button {margin-top: .35rem;}
+
+@media (max-width: 700px) {
+  .node-strip.overview-tiles {grid-template-columns: repeat(2, minmax(0, 1fr));}
+}

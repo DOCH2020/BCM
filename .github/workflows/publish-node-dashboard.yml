@@ -1,0 +1,99 @@
+name: Publish BCM node dashboards
+
+on:
+  push:
+    branches: [release/node-dashboard]
+    paths: [.github/workflows/publish-node-dashboard.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.repository == 'DOCH2020/BCM' && github.ref == 'refs/heads/release/node-dashboard'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ticker: xmr
+            target: monero
+            version: 0.1.0-dev.2
+          - ticker: rvn
+            target: ravencoin
+            version: 0.1.0-dev.2
+          - ticker: chc
+            version: 0.1.0-dev.3
+    env:
+      IMAGE: ghcr.io/doch2020/bcm-${{ matrix.ticker }}:${{ matrix.version }}
+      TICKER: ${{ matrix.ticker }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Build and check the dashboard image
+        working-directory: build-sources/bcm-altcoin-nodes
+        run: |
+          set -euo pipefail
+          if [[ "$TICKER" == chc ]]; then
+            tarball="$RUNNER_TEMP/chipcoin-core.tar.gz"
+            curl -fsSL --proto '=https' --retry 3 \
+              https://github.com/chipcoin-protocol/chipcoin/releases/download/mainnet-v0.1.4.2/mainnet-v0.1.4.2-docker-linux-amd64.tar.gz \
+              -o "$tarball"
+            echo "efbab7ea748691c3fe43116b93ee6671fcc0f885bb217c173019640c050f3cb7  $tarball" | sha256sum -c -
+            docker load -i "$tarball"
+            core=chipcoin-mainnet:0.1.4.2
+            test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$core")" \
+              = bcb971927806da13e44410f371c3fed21b23e068
+            docker tag "$core" bcm-chipcoin-core:dev
+            args=(--file Dockerfile.chipcoin --label org.opencontainers.image.documentation=https://github.com/DOCH2020/BCM/releases/tag/bcm-chc-dev.1-sources)
+          else
+            args=(--target "$TARGET")
+          fi
+          docker build --platform linux/amd64 --build-context bcm-theme=../bcm-btc/src/dashboard \
+            "${args[@]}" --tag "$IMAGE" \
+            --label org.opencontainers.image.source=https://github.com/DOCH2020/BCM \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=${IMAGE##*:}" .
+          expected=$(sha256sum "artwork/bcm-$TICKER-crystal.png" | cut -d ' ' -f 1)
+          packaged=$(docker run --rm --network none --entrypoint sha256sum "$IMAGE" /opt/bcm/coin.png | cut -d ' ' -f 1)
+          test "$expected" = "$packaged"
+          docker run --rm --network none --entrypoint python3 "$IMAGE" -c '
+          from pathlib import Path
+          assets = Path("/opt/bcm")
+          assert "Network sync" in (assets / "index.html").read_text()
+          assert (assets / "bcm.css").is_file()
+          assert (assets / "bcm-logo.webp").is_file()
+          assert "/wallet/balance" not in (assets / "app.py").read_text()
+          '
+
+      - name: Publish an immutable image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          if result=$(docker buildx imagetools inspect "$IMAGE" 2>&1); then
+            echo 'The candidate tag already exists.' >&2
+            exit 1
+          elif [[ "$result" != *'not found'* && "$result" != *'manifest unknown'* ]]; then
+            printf '%s\n' "$result" >&2
+            exit 1
+          fi
+          docker push "$IMAGE"
+          for delay in 0 2 4 8 16 30; do
+            sleep "$delay"
+            if digest=$(docker buildx imagetools inspect "$IMAGE" --format '{{.Manifest.Digest}}') \
+              && [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              printf 'Published `%s@%s`.\n' "$IMAGE" "$digest" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo 'The pushed image did not become readable within one minute.' >&2
+          exit 1

@@ -15,7 +15,8 @@ test "$revision" = bcb971927806da13e44410f371c3fed21b23e068
 docker build --platform linux/amd64 \
   --label "org.opencontainers.image.revision=$revision" \
   --tag bcm-chipcoin-core:dev chipcoin-core
-docker build --platform linux/amd64 --file Dockerfile.chipcoin --tag bcm-chc:dev .
+docker build --platform linux/amd64 --build-context bcm-theme=../bcm-btc/src/dashboard \
+  --file Dockerfile.chipcoin --tag bcm-chc:dev .
 ```
 
 Core's Dockerfile pins its base images, checks the hashes of Python dependencies, and includes the upstream license notices. The development manifest and Compose file live in `bcm-chc/` and expect the `bcm-chc:dev` image on the target Docker engine. Umbrel supplies `app_proxy`, the app data directory, and the deterministic app password. The BCM store build uses the checksum-verified upstream AMD64 image as its base and keeps its license notices intact. [Core release](https://github.com/chipcoin-protocol/chipcoin/releases/tag/mainnet-v0.1.4.2) · [Upstream license scope](https://github.com/chipcoin-protocol/chipcoin#licensing) · [Corresponding sources and notices](https://github.com/DOCH2020/BCM/releases/tag/bcm-chc-dev.1-sources)

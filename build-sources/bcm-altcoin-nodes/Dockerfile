@@ -20,6 +20,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
  && rm -rf /var/lib/apt/lists/* \
  && install -d -m 0700 -o 1000 -g 1000 /node /settings
 COPY src/ /opt/bcm/
+COPY --from=bcm-theme style.css /opt/bcm/bcm.css
+COPY --from=bcm-theme bcm-logo.webp /opt/bcm/bcm-logo.webp
 ENV HOME=/node PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 USER 1000:1000
 ENTRYPOINT ["python3", "/opt/bcm/app.py"]

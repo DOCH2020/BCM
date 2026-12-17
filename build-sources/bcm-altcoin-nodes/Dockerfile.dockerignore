@@ -2,7 +2,5 @@
 !src/
 !src/**
 src/chipcoin_node.py
-src/chipcoin.html
-src/chipcoin.css
 !artwork/
 !artwork/*.png
