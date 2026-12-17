@@ -1,0 +1,29 @@
+{
+  "manifestVersion": 2,
+  "id": "bcm-xmr",
+  "name": "BCM Monero Node (Development)",
+  "category": "Finance",
+  "version": "0.1.0-dev.1",
+  "tagline": "A private pruned Monero node",
+  "description": "Pruned Monero daemon and BCM sync dashboard. Review available storage before starting sync. Linux AMD64 development package.",
+  "developer": "Bluefields Cryptocurrency Mining",
+  "website": "https://github.com/DOCH2020/BCM",
+  "repo": "https://github.com/DOCH2020/BCM/tree/9a591e1494a2bf46a7c2cee8508d2cffdaa5c691/build-sources/bcm-altcoin-nodes",
+  "support": "https://github.com/DOCH2020/BCM/issues",
+  "port": 8111,
+  "icon": "https://raw.githubusercontent.com/DOCH2020/BCM/main/build-sources/bcm-altcoin-nodes/artwork/bcm-xmr-crystal.png",
+  "gallery": [],
+  "dependencies": [],
+  "path": "",
+  "defaultUsername": "",
+  "defaultPassword": "",
+  "deterministicPassword": true,
+  "storage": {
+    "dataRoot": "data"
+  },
+  "backupIgnore": [
+    "data/chain/*"
+  ],
+  "submitter": "DOCH2020",
+  "releaseNotes": "First development listing. Includes a pruned node, private RPC, a sync dashboard, and the BCM crystal coin. Local smoke tests passed. Native Umbrel and mainnet sync testing are pending."
+}

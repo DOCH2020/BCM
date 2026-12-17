@@ -70,6 +70,13 @@ jobs:
             exit 1
           fi
           docker push "$IMAGE"
-          digest=$(docker buildx imagetools inspect "$IMAGE" --format '{{.Manifest.Digest}}')
-          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
-          printf 'Published `%s@%s`.\n' "$IMAGE" "$digest" >> "$GITHUB_STEP_SUMMARY"
+          for delay in 0 2 4 8 16 30; do
+            sleep "$delay"
+            if digest=$(docker buildx imagetools inspect "$IMAGE" --format '{{.Manifest.Digest}}') \
+              && [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              printf 'Published `%s@%s`.\n' "$IMAGE" "$digest" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo 'The pushed image did not become readable in GHCR within one minute.' >&2
+          exit 1
