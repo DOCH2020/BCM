@@ -1,0 +1,130 @@
+{
+  "services": {
+    "app_proxy": {
+      "environment": {
+        "APP_HOST": "bcm-chc_node_1",
+        "APP_PORT": "8113"
+      }
+    },
+    "dashboard": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": [
+        "dashboard"
+      ],
+      "depends_on": {
+        "node": {
+          "condition": "service_started",
+          "required": true
+        }
+      },
+      "environment": {
+        "BCM_SETUP_PASSWORD": "${APP_PASSWORD:?Umbrel app password is required}"
+      },
+      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.1@sha256:7f0323a982dbf5622e148df15adb0ddb0c4297428d8d92ae469be296e2285be0",
+      "init": true,
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-file": "2",
+          "max-size": "5m"
+        }
+      },
+      "mem_limit": "128m",
+      "network_mode": "service:node",
+      "platform": "linux/amd64",
+      "read_only": true,
+      "restart": "on-failure:3",
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "tmpfs": [
+        "/tmp:rw,size=64m,mode=1777"
+      ],
+      "user": "1000:1000",
+      "volumes": [
+        "${APP_DATA_DIR}/data/chain:/node:ro",
+        "${APP_DATA_DIR}/data/settings:/settings"
+      ]
+    },
+    "node": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": [
+        "node"
+      ],
+      "cpus": 2,
+      "depends_on": {
+        "storage_init": {
+          "condition": "service_completed_successfully",
+          "required": true
+        }
+      },
+      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.1@sha256:7f0323a982dbf5622e148df15adb0ddb0c4297428d8d92ae469be296e2285be0",
+      "init": true,
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-file": "2",
+          "max-size": "5m"
+        }
+      },
+      "mem_limit": "2g",
+      "platform": "linux/amd64",
+      "read_only": true,
+      "restart": "on-failure:3",
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "stop_grace_period": "180s",
+      "tmpfs": [
+        "/tmp:rw,size=64m,mode=1777"
+      ],
+      "user": "1000:1000",
+      "volumes": [
+        "${APP_DATA_DIR}/data/chain:/node",
+        "${APP_DATA_DIR}/data/settings:/settings:ro"
+      ]
+    },
+    "storage_init": {
+      "cap_add": [
+        "CHOWN",
+        "DAC_OVERRIDE",
+        "FOWNER"
+      ],
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": [
+        "init"
+      ],
+      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.1@sha256:7f0323a982dbf5622e148df15adb0ddb0c4297428d8d92ae469be296e2285be0",
+      "init": true,
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-file": "2",
+          "max-size": "5m"
+        }
+      },
+      "mem_limit": "64m",
+      "network_mode": "none",
+      "platform": "linux/amd64",
+      "read_only": true,
+      "restart": "no",
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "tmpfs": [
+        "/tmp:rw,size=64m,mode=1777"
+      ],
+      "user": "0:0",
+      "volumes": [
+        "${APP_DATA_DIR}/data/chain:/node",
+        "${APP_DATA_DIR}/data/settings:/settings"
+      ]
+    }
+  }
+}
