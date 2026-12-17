@@ -22,7 +22,7 @@
       "environment": {
         "BCM_SETUP_PASSWORD": "${APP_PASSWORD:?Umbrel app password is required}"
       },
-      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.2@sha256:e69c1b240bd0e095ee84764d657d57b24c55917fcc2eeedb143cecfc2b7412d3",
+      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.3@sha256:debb93982ccc4c19d57a1aab475dcf0ffe343504ee80624fdd6cc778ee0aac03",
       "init": true,
       "logging": {
         "driver": "json-file",
@@ -62,7 +62,7 @@
           "required": true
         }
       },
-      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.2@sha256:e69c1b240bd0e095ee84764d657d57b24c55917fcc2eeedb143cecfc2b7412d3",
+      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.3@sha256:debb93982ccc4c19d57a1aab475dcf0ffe343504ee80624fdd6cc778ee0aac03",
       "init": true,
       "logging": {
         "driver": "json-file",
@@ -100,7 +100,7 @@
       "command": [
         "init"
       ],
-      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.2@sha256:e69c1b240bd0e095ee84764d657d57b24c55917fcc2eeedb143cecfc2b7412d3",
+      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.3@sha256:debb93982ccc4c19d57a1aab475dcf0ffe343504ee80624fdd6cc778ee0aac03",
       "init": true,
       "logging": {
         "driver": "json-file",

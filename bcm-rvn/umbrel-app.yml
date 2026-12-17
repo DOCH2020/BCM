@@ -3,12 +3,12 @@
   "id": "bcm-rvn",
   "name": "BCM Ravencoin Node (Development)",
   "category": "Finance",
-  "version": "0.1.0-dev.1",
+  "version": "0.1.0-dev.2",
   "tagline": "Your own pruned Ravencoin node",
   "description": "Pruned Ravencoin Core daemon and BCM sync dashboard. The 10 GiB block-file target leaves chainstate and initial validation storage separate. Linux AMD64 development package.",
   "developer": "Bluefields Cryptocurrency Mining",
   "website": "https://github.com/DOCH2020/BCM",
-  "repo": "https://github.com/DOCH2020/BCM/tree/9a591e1494a2bf46a7c2cee8508d2cffdaa5c691/build-sources/bcm-altcoin-nodes",
+  "repo": "https://github.com/DOCH2020/BCM/tree/17aea62523015542f3c64f33d6cbbc059aba7a51/build-sources/bcm-altcoin-nodes/bcm-rvn",
   "support": "https://github.com/DOCH2020/BCM/issues",
   "port": 8112,
   "icon": "https://raw.githubusercontent.com/DOCH2020/BCM/main/build-sources/bcm-altcoin-nodes/artwork/bcm-rvn-crystal.png",
@@ -25,5 +25,5 @@
     "data/chain/*"
   ],
   "submitter": "DOCH2020",
-  "releaseNotes": "First development listing. Includes a pruned node, private RPC, a sync dashboard, and the BCM crystal coin. Local smoke tests passed. Native Umbrel and mainnet sync testing are pending."
+  "releaseNotes": "Adds the shared BCM dashboard, coin-specific colors and crystal artwork, plus live sync, peer, and storage metrics. Existing node data and setup paths are preserved."
 }
