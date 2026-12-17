@@ -1,3 +1,5 @@
 **
 !src/
 !src/*
+!artwork/
+!artwork/bcm-chc-crystal.png

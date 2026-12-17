@@ -1,0 +1,27 @@
+:root:has(.chipcoin) {background: #080d15; color: #ecf5ff;}
+.chipcoin main {max-width: 69rem; padding: 0 1.25rem; margin: clamp(1.25rem, 5vw, 4rem) auto;}
+.chipcoin section, .chipcoin .hero {border: 1px solid #224963; border-radius: .8rem;}
+.chipcoin .hero {
+  gap: 1.15rem;
+  padding: clamp(1rem, 3vw, 2rem);
+  background: radial-gradient(ellipse at 0% 20%, #123950, #0b1523 58%, #101c2c);
+}
+.chipcoin .hero img {width: clamp(4rem, 12vw, 7rem); height: auto; filter: drop-shadow(0 0 .75rem #39c8ff55);}
+.chipcoin .hero h1 {font-size: clamp(1.65rem, 5vw, 3rem); line-height: 1.12; letter-spacing: -.035em;}
+.chipcoin .hero p {margin: 0; color: #9edcf5;}
+.chipcoin section {padding: clamp(1rem, 3vw, 1.5rem); background: #101a29;}
+.chipcoin .section-heading {display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .25rem 1rem;}
+.chipcoin h2 {font-size: clamp(1.15rem, 3vw, 1.45rem);}
+.chipcoin #status {color: #a8def4; font-weight: 650;}
+.chipcoin [data-state="synced"] #status {color: #9be6b7;}
+.chipcoin progress {display: block; margin: .65rem 0 1.4rem; height: .8rem; accent-color: #5bdbff;}
+.chipcoin .metrics {grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));}
+.chipcoin .metrics div {padding: .75rem .85rem; background: #0b1420; border: 1px solid #203d53; border-radius: .5rem;}
+.chipcoin .metrics dd {font-size: clamp(1.25rem, 4vw, 1.85rem);}
+.chipcoin dt, .chipcoin #pruning {color: #b3c6d9;}
+.chipcoin dd {overflow-wrap: anywhere; font-variant-numeric: tabular-nums;}
+.chipcoin .panels {display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: .85rem;}
+.chipcoin .panels section {margin: 0;}
+.chipcoin .panels dl {grid-template-columns: 1fr 1fr;}
+.chipcoin button {background: #80dfff; color: #062236;}
+.chipcoin input {border-color: #527996;}

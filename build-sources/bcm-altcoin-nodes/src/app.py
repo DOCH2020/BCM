@@ -74,6 +74,7 @@ def poll_node():
             "height": height, "network_height": network_height, "peers": peers,
             "progress": height / network_height if network_height else None,
             "synced": synced, "waiting_for_peers": peers == 0,
+            "phase": sync["mode"], "chain_id": result["chain_id"],
         }
     headers = {"Content-Type": "application/json"}
     if CHAIN == "rvn":
@@ -135,17 +136,29 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         route = urlsplit(self.path).path
-        assets = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript"),
+        page = "chipcoin.html" if CHAIN == "chc" else "index.html"
+        assets = {"/": (page, "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript"),
                   "/style.css": ("style.css", "text/css"), "/coin.png": ("coin.png", "image/png")}
-        if route in assets and (route != "/coin.png" or CHAIN != "chc"):
+        if CHAIN == "chc":
+            assets["/chipcoin.css"] = ("chipcoin.css", "text/css")
+        if route in assets:
             name, content_type = assets[route]
             self.respond(200, (ASSETS / name).read_bytes(), content_type)
         elif route == "/status":
-            self.respond(200, {
+            status = {
                 "name": PROFILE["name"], "ticker": CHAIN.upper(), "algorithm": PROFILE["algorithm"],
                 "pruning": PROFILE["pruning"], "started": START.is_file(),
                 "disk_free": shutil.disk_usage(NODE).free, "node": snapshot,
-            })
+            }
+            if CHAIN == "chc":
+                size = 0
+                for name in ("chain.sqlite3", "chain.sqlite3-wal", "chain.sqlite3-shm"):
+                    try:
+                        size += (NODE / name).stat().st_size
+                    except FileNotFoundError:
+                        continue
+                status["database_bytes"] = size
+            self.respond(200, status)
         else:
             self.respond(404, {"error": "Page not found"})
 

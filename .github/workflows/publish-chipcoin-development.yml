@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: publish-bcm-chipcoin-dev-1
+  group: publish-bcm-chipcoin-dev-2
   cancel-in-progress: false
 
 jobs:
@@ -18,10 +18,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     permissions:
-      contents: write
+      contents: read
       packages: write
     env:
-      IMAGE: ghcr.io/doch2020/bcm-chc:0.1.0-dev.1
+      IMAGE: ghcr.io/doch2020/bcm-chc:0.1.0-dev.2
       SOURCE_RELEASE: bcm-chc-dev.1-sources
       CORE_RELEASE: https://github.com/chipcoin-protocol/chipcoin/releases/download/mainnet-v0.1.4.2
     steps:
@@ -53,30 +53,20 @@ jobs:
           assert Path("/usr/share/doc/chipcoin/LICENSE").is_file()
           assert Path("/usr/share/doc/chipcoin/IMAGE-LICENSES.md").is_file()
           assert "/wallet/balance" not in Path("/opt/bcm/app.py").read_text()
+          assert "Network sync" in Path("/opt/bcm/chipcoin.html").read_text()
+          assert Path("/opt/bcm/coin.png").read_bytes().startswith(bytes((137, 80, 78, 71)))
           '
 
-      - name: Publish matching sources and notices
+      - name: Verify matching sources are available
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          mkdir "$RUNNER_TEMP/chipcoin-sources"
-          cd "$RUNNER_TEMP/chipcoin-sources"
-          cat > SHA256SUMS <<'EOF'
-          dee75d4325c90349d0533687d8208c5921abba9c677b445f4bc77b36c72a85e3  mainnet-v0.1.4.2-source.tar.gz
-          297420c57c0093358144543db9f9638a1211c337a3c07c6605201b5eb348e66b  mainnet-v0.1.4.2-third-party-sources.tar.gz
-          f635cb4b364ce3bcdc65440b2a45ff270a3da78eb254a91b3e0c8d123ef0a8dd  mainnet-v0.1.4.2-image-sbom.cdx.json
-          78563cb8078f5fe24365d5ed20ba940f9d7ceaa2380e47f238cd3aa24bbe45b8  IMAGE-LICENSES.md
-          EOF
-          mapfile -t assets < <(awk '{print $2}' SHA256SUMS)
-          for asset in "${assets[@]}"; do
-            curl -fsSL --proto '=https' --retry 3 "$CORE_RELEASE/$asset" -o "$asset"
+          gh release view "$SOURCE_RELEASE" --repo "$GITHUB_REPOSITORY" --json isDraft,assets \
+            --jq 'select(.isDraft == false) | .assets[].name' > "$RUNNER_TEMP/source-assets"
+          for asset in mainnet-v0.1.4.2-source.tar.gz mainnet-v0.1.4.2-third-party-sources.tar.gz IMAGE-LICENSES.md; do
+            grep -Fxq "$asset" "$RUNNER_TEMP/source-assets"
           done
-          sha256sum -c SHA256SUMS
-          gh release create "$SOURCE_RELEASE" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --prerelease --latest=false --title 'BCM Chipcoin dev.1 corresponding sources' \
-            --notes 'Matching upstream AMD64 Core and third-party sources, component notices and SBOM for BCM Chipcoin 0.1.0-dev.1.' \
-            "${assets[@]}" SHA256SUMS
 
       - name: Publish the image to GHCR
         env:

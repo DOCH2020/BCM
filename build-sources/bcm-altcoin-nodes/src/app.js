@@ -3,6 +3,7 @@
 const byId = id => document.getElementById(id);
 const count = new Intl.NumberFormat();
 const percent = new Intl.NumberFormat(undefined, {style: 'percent', maximumFractionDigits: 2});
+const size = new Intl.NumberFormat(undefined, {maximumFractionDigits: 1});
 
 async function refresh() {
   try {
@@ -12,10 +13,7 @@ async function refresh() {
     const node = data.node;
     const isChipcoin = data.ticker === 'CHC';
     const coin = byId('coin');
-    if (isChipcoin) {
-      byId('ticker').textContent = data.ticker;
-      byId('ticker').hidden = false;
-    } else if (!coin.hasAttribute('src')) {
+    if (!coin.hasAttribute('src')) {
       coin.src = coin.dataset.src;
       coin.hidden = false;
     }
@@ -26,7 +24,7 @@ async function refresh() {
     byId('storage-title').textContent = isChipcoin ? 'Full chain storage' : 'Pruned storage';
     byId('peers-row').hidden = !isChipcoin;
     byId('peers').textContent = node.peers == null ? '—' : count.format(node.peers);
-    byId('network-label').textContent = data.ticker === 'RVN' ? 'Known headers' : 'Known network height';
+    byId('network-label').textContent = ['CHC', 'RVN'].includes(data.ticker) ? 'Known header height' : 'Known network height';
     byId('height').textContent = node.height == null ? '—' : count.format(node.height);
     byId('network-height').textContent = node.network_height == null ? '—' : count.format(node.network_height);
     byId('free').textContent = `${count.format(Math.floor(data.disk_free / 2 ** 30))} GiB`;
@@ -40,6 +38,16 @@ async function refresh() {
     else if (data.started) message = 'Waiting for node status';
     byId('setup').hidden = data.started;
     byId('status').textContent = message;
+    if (isChipcoin) {
+      byId('sync-card').dataset.state = node.synced ? 'synced' : data.started ? 'running' : 'idle';
+      byId('chain-id').textContent = node.chain_id || '—';
+      const phases = {headers: 'Downloading headers', blocks: 'Validating blocks', synced: 'Caught up'};
+      byId('phase').textContent = node.waiting_for_peers ? 'Waiting for peers' : phases[node.phase] || '—';
+      const bytes = data.database_bytes;
+      byId('database-size').textContent = bytes >= 2 ** 30
+        ? `${size.format(bytes / 2 ** 30)} GiB`
+        : `${size.format(bytes / 2 ** 20)} MiB`;
+    }
   } catch {
     byId('status').textContent = 'Dashboard unavailable';
   }
