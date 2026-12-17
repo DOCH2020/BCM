@@ -24,6 +24,59 @@
       <div><h1><strong id="name">BCM Node</strong> <span id="ticker"></span></h1><p id="algorithm" class="muted"></p></div>
     </div>
   </div>
+  <section id="solo-setup" class="panel" hidden aria-labelledby="solo-setup-title">
+    <h2 id="solo-setup-title">SOLO mining setup</h2>
+    <form class="node-setup" autocomplete="off">
+      <label for="solo-address">Public payout address</label>
+      <input id="solo-address" type="text" maxlength="100" required spellcheck="false" autocapitalize="off">
+      <label for="solo-miner-password">Miner connection password</label>
+      <input id="solo-miner-password" type="password" minlength="16" maxlength="64" required>
+      <label for="solo-app-password">Umbrel app password</label>
+      <input id="solo-app-password" type="password" required>
+      <button>Save SOLO setup</button>
+      <p id="solo-setup-result" class="note" aria-live="polite"></p>
+    </form>
+  </section>
+  <div id="solo" hidden>
+    <section class="panel">
+      <div class="section-head"><h2>Miner dashboard</h2><span id="solo-ready" class="pill">—</span></div>
+      <div class="metrics">
+        <div><span>Pool hashrate · 15 min</span><b id="solo-rate">—</b></div>
+        <div><span>Accepted · 15 min</span><b id="solo-accepted">—</b></div>
+        <div><span>Rejected · 15 min</span><b id="solo-rejected">—</b></div>
+        <div><span>Workers</span><b id="solo-count">—</b></div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="section-head"><h2>Block Smasher</h2><span class="pill">Best share vs. network</span></div>
+      <div class="metrics"><div><span>Best share work</span><b id="solo-best">—</b></div>
+        <div><span>Network target work</span><b id="solo-work">—</b></div></div>
+      <progress id="solo-effort" max="1" value="0" aria-label="Best share work relative to network target"></progress>
+    </section>
+    <section class="panel"><h2>Workers</h2><ul id="solo-workers" class="workers"></ul><p id="solo-no-workers" class="muted">No miners connected.</p></section>
+    <section class="panel">
+      <h2>Recent share history</h2>
+      <figure id="solo-share-chart" hidden>
+        <figcaption>Work per accepted share</figcaption>
+        <div id="solo-share-bars" class="share-bars" role="img"></div>
+      </figure>
+      <div class="table-scroll"><table><thead><tr><th>Time</th><th>Worker</th><th>Status</th><th>Work</th></tr></thead><tbody id="solo-shares"></tbody></table></div>
+    </section>
+    <div class="columns service-columns">
+      <section class="panel"><h2>Connect your miner</h2><dl class="rows">
+        <div><dt>Protocol</dt><dd id="solo-protocol">—</dd></div>
+        <div><dt>Endpoint</dt><dd id="solo-endpoint">—</dd></div>
+        <div><dt>Username</dt><dd id="solo-payout">—</dd></div>
+      </dl><p id="solo-loopback" class="note" hidden>This port is local to the Umbrel host. A LAN miner needs the app bound to Umbrel’s LAN address.</p></section>
+      <section class="panel"><h2>Block estimate</h2><dl class="rows">
+        <div><dt>Mean time at observed hashrate</dt><dd id="solo-estimate">—</dd></div>
+      </dl><p class="note">An estimate from observed work and current difficulty. Actual SOLO times vary.</p></section>
+    </div>
+    <section class="panel">
+      <h2>Candidates and blocks</h2>
+      <div class="table-scroll"><table><thead><tr><th>Height</th><th>Hash</th><th>Status</th></tr></thead><tbody id="solo-candidates"></tbody></table></div>
+    </section>
+  </div>
   <div class="tiles overview-tiles metric-strip node-strip">
     <div class="tile"><span class="eyebrow">Validated height</span><strong id="height">—</strong></div>
     <div class="tile"><span class="eyebrow" id="network-label">Known header height</span><strong id="network-height">—</strong></div>

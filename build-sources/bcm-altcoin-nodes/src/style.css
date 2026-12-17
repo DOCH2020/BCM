@@ -26,6 +26,20 @@ html[data-theme="light"][data-chain="chc"] {--coin-line: #3d8496; --coin-accent:
 .node-setup input {width: min(100%, 18rem); margin-right: .35rem;}
 .node-setup button {margin-top: .35rem;}
 
+#solo-share-chart {margin: .75rem 0 1rem;}
+#solo-share-chart figcaption {margin: 0 0 .4rem; color: var(--muted); font-size: 13px;}
+.share-bars {display: flex; gap: .25rem; height: 4rem;}
+.share-bars progress {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 1.75rem;
+  height: 100%;
+  margin: 0;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  accent-color: var(--gold);
+}
+
 @media (max-width: 700px) {
   .node-strip.overview-tiles {grid-template-columns: repeat(2, minmax(0, 1fr));}
 }

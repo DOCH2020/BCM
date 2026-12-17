@@ -1,0 +1,4 @@
+FROM bcm-rvn-solo-direct:review
+COPY src/ravencoin_launcher.cjs /app/bcm-launcher.cjs
+COPY rvn-upstream.LICENSE rvn-upstream.NOTICE /app/licenses/
+CMD ["node", "/app/bcm-launcher.cjs"]

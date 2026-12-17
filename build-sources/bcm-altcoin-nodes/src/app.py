@@ -1,12 +1,14 @@
 """Private node APIs and first-run controls for BCM node apps."""
 
 import base64
+import hashlib
 from hmac import compare_digest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
 import shutil
+import re
 import sys
 import tempfile
 import threading
@@ -18,6 +20,7 @@ from urllib.request import Request, ProxyHandler, build_opener
 NODE = Path("/node")
 SETTINGS = Path("/settings")
 START = SETTINGS / "started"
+SOLO_CONFIG = SETTINGS / "solo-config.json"
 ASSETS = Path(__file__).parent
 PROFILES = {
     "xmr": {
@@ -54,7 +57,32 @@ CHAIN = os.environ["BCM_CHAIN"]
 PROFILE = PROFILES[CHAIN]
 OPENER = build_opener(ProxyHandler({}))
 PASSWORD = ""
+SOLO_ENABLED = os.environ.get("BCM_SOLO_ENABLED") == "1"
 snapshot = {}
+
+
+def solo_address_valid(address):
+    if not isinstance(address, str) or len(address) > 100:
+        return False
+    alphabet = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+    if CHAIN == "chc":
+        from chipcoin.crypto.addresses import address_to_pq_commitment
+        from chipcoin.crypto.pq.schemes import SIG_SCHEME_ML_DSA_44
+        try:
+            scheme, _ = address_to_pq_commitment(address)
+        except ValueError:
+            return False
+        return scheme == SIG_SCHEME_ML_DSA_44
+    if CHAIN == "xmr":
+        return len(address) == 95 and address.startswith("4") and all(char in alphabet for char in address)
+    if not re.fullmatch(r"R[1-9A-HJ-NP-Za-km-z]{25,35}", address):
+        return False
+    value = 0
+    for char in address:
+        value = value * 58 + alphabet.index(char)
+    decoded = value.to_bytes((value.bit_length() + 7) // 8, "big")
+    checksum = hashlib.sha256(hashlib.sha256(decoded[:-4]).digest()).digest()[:4]
+    return len(decoded) == 25 and decoded[0] == 60 and compare_digest(decoded[-4:], checksum)
 
 
 def poll_node():
@@ -157,6 +185,16 @@ class Handler(BaseHTTPRequestHandler):
                 "pruning": PROFILE["pruning"], "started": START.is_file(),
                 "disk_free": shutil.disk_usage(NODE).free, "node": snapshot,
             }
+            if SOLO_ENABLED:
+                status["solo_configured"] = SOLO_CONFIG.is_file()
+                status["miner_host"] = os.environ.get("BCM_MINER_HOST_IP", "127.0.0.1")
+                try:
+                    with (SETTINGS / "solo-status.json").open("rb") as data:
+                        mining = json.loads(data.read(65_536))
+                    if 0 <= time.time() - mining["updated"] < 15:
+                        status["solo"] = mining
+                except (OSError, ValueError, KeyError, TypeError):
+                    pass
             if CHAIN == "chc":
                 size = 0
                 for name in ("chain.sqlite3", "chain.sqlite3-wal", "chain.sqlite3-shm"):
@@ -170,7 +208,9 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(404, {"error": "Page not found"})
 
     def do_POST(self):
-        if urlsplit(self.path).path != "/start":
+        path = urlsplit(self.path).path
+        solo = SOLO_ENABLED and path == "/solo/setup"
+        if path != "/start" and not solo:
             self.respond(404, {"error": "Page not found"})
             return
         origin = self.headers.get("Origin", "")
@@ -184,12 +224,16 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError
             if self.headers.get_content_type() != "application/json":
                 raise ValueError
-            password = json.loads(self.rfile.read(length)).get("password")
+            payload = json.loads(self.rfile.read(length))
+            password = payload.get("password")
         except (ValueError, AttributeError):
             self.respond(400, {"error": "Invalid setup request."})
             return
         if not isinstance(password, str) or not compare_digest(password.encode(), PASSWORD.encode()):
             self.respond(403, {"error": "Incorrect Umbrel app password."})
+            return
+        if solo:
+            self.configure_solo(payload)
             return
         try:
             with tempfile.NamedTemporaryFile(dir=SETTINGS) as pending:
@@ -200,6 +244,32 @@ class Handler(BaseHTTPRequestHandler):
             self.respond(503, {"error": "Could not save node setup."})
             return
         self.respond(200, {"started": True})
+
+    def configure_solo(self, payload):
+        address = payload.get("address")
+        miner_password = payload.get("miner_password")
+        if not solo_address_valid(address):
+            self.respond(400, {"error": "Enter a public mainnet payout address for this coin."})
+            return
+        if not isinstance(miner_password, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", miner_password):
+            self.respond(400, {"error": "Use a separate miner password with 16–64 letters, numbers, hyphens or underscores."})
+            return
+        if compare_digest(miner_password.encode(), PASSWORD.encode()):
+            self.respond(400, {"error": "Use a miner password different from the Umbrel app password."})
+            return
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=SETTINGS, delete=False) as pending:
+                path = Path(pending.name)
+                try:
+                    json.dump({"address": address, "miner_password": miner_password}, pending)
+                    pending.close()
+                    os.replace(path, SOLO_CONFIG)
+                finally:
+                    path.unlink(missing_ok=True)
+        except OSError:
+            self.respond(503, {"error": "Unable to save SOLO setup."})
+            return
+        self.respond(200, {"configured": True})
 
 
 def initialize():
@@ -222,7 +292,12 @@ if __name__ == "__main__":
     elif role == "node":
         while not START.is_file():
             time.sleep(2)
-        os.execvp(PROFILE["command"][0], PROFILE["command"])
+        command = PROFILE["command"]
+        if CHAIN == "xmr" and SOLO_ENABLED:
+            command = [part for part in command if part not in {"--restricted-rpc", "--rpc-bind-port=18081"}]
+            command.extend(["--rpc-bind-port=18089", "--rpc-restricted-bind-ip=127.0.0.1",
+                            "--rpc-restricted-bind-port=18081"])
+        os.execvp(command[0], command)
     elif role == "dashboard":
         PASSWORD = os.environ["BCM_SETUP_PASSWORD"]
         if len(PASSWORD) < 32:

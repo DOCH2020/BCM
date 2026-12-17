@@ -1,0 +1,297 @@
+diff --git a/gpupool-backend/src/bcm-status.ts b/gpupool-backend/src/bcm-status.ts
+new file mode 100644
+index 0000000..6c71753
+--- /dev/null
++++ b/gpupool-backend/src/bcm-status.ts
+@@ -0,0 +1,26 @@
++declare function require(name: string): any;
++const crypto = require("node:crypto");
++const { Buffer } = require("node:buffer");
++const fs = require("node:fs");
++
++export function writeBcmStatus(path: string, data: object): void {
++  const temporary = path + ".pending";
++  try {
++    fs.writeFileSync(temporary, JSON.stringify(data), {flag: "wx", mode: 0o600});
++    fs.renameSync(temporary, path);
++  } finally {
++    if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
++  }
++}
++
++export function bcmAuthorization(address: string, path: string | undefined): ((address: string, password: string) => boolean) | undefined {
++  if (!path) return undefined;
++  const config = JSON.parse(fs.readFileSync(path, "utf8"));
++  if (config.address !== address || typeof config.miner_password !== "string" ||
++      !/^[A-Za-z0-9_-]{16,64}$/.test(config.miner_password)) throw new Error("invalid BCM miner setup");
++  const expected = Buffer.from(config.miner_password, "ascii");
++  return (loginAddress, password) => {
++    const supplied = Buffer.from(password, "utf8");
++    return loginAddress === address && supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
++  };
++}
+diff --git a/gpupool-backend/src/coinbase.ts b/gpupool-backend/src/coinbase.ts
+index c013da0..cf8b8e5 100644
+--- a/gpupool-backend/src/coinbase.ts
++++ b/gpupool-backend/src/coinbase.ts
+@@ -40,7 +40,7 @@ export interface CoinbaseResult {
+ 
+ /** Construct a witness coinbase for a previously verified RVN template.
+  * The caller must validate template commitments and any mandatory outputs. */
+-export function buildCoinbase(height: number, amount: bigint, minerScript: Uint8Array, operatorScript: Uint8Array, witnessCommitmentHex: string, flagsHex = ""): CoinbaseResult {
++export function buildCoinbase(height: number, amount: bigint, minerScript: Uint8Array, operatorScript: Uint8Array, witnessCommitmentHex: string, flagsHex = "", direct = false): CoinbaseResult {
+   if (typeof amount !== "bigint" || amount < 100n || amount > 21000000000n * 100000000n) throw new Error("invalid distributable amount");
+   if (!validScript(minerScript) || !validScript(operatorScript)) throw new Error("invalid payout script");
+   const commitment = hex(witnessCommitmentHex);
+@@ -49,8 +49,10 @@ export function buildCoinbase(height: number, amount: bigint, minerScript: Uint8
+   const scriptSig = concat(coinbaseHeight(height), Uint8Array.of(0), flags);
+   if (scriptSig.length < 2 || scriptSig.length > 100) throw new Error("invalid coinbase script length");
+   const input = concat(new Uint8Array(32), Uint8Array.of(255, 255, 255, 255, scriptSig.length), scriptSig, Uint8Array.of(255, 255, 255, 255));
+-  const operatorAmount = amount / 100n, minerAmount = amount - operatorAmount;
+-  const outputs = concat(Uint8Array.of(3), output(minerAmount, minerScript), output(operatorAmount, operatorScript), output(0n, commitment));
++  const operatorAmount = direct ? 0n : amount / 100n, minerAmount = amount - operatorAmount;
++  const outputs = direct
++    ? concat(Uint8Array.of(2), output(minerAmount, minerScript), output(0n, commitment))
++    : concat(Uint8Array.of(3), output(minerAmount, minerScript), output(operatorAmount, operatorScript), output(0n, commitment));
+   const version = little(2n, 4), lock = new Uint8Array(4);
+   const stripped = concat(version, Uint8Array.of(1), input, outputs, lock);
+   const witness = concat(version, Uint8Array.of(0, 1, 1), input, outputs, Uint8Array.of(1, 32), new Uint8Array(32), lock);
+diff --git a/gpupool-backend/src/pool-main.ts b/gpupool-backend/src/pool-main.ts
+index deff92b..532aed4 100644
+--- a/gpupool-backend/src/pool-main.ts
++++ b/gpupool-backend/src/pool-main.ts
+@@ -10,6 +10,7 @@ import { RegtestPool } from "./regtest-pool";
+ import { BlockNotifier } from "./block-notifier";
+ import { Storage } from "./storage";
+ import { createReadApi } from "./read-api";
++import { bcmAuthorization, writeBcmStatus } from "./bcm-status";
+ declare const process: { env: Record<string, string | undefined>; exitCode?: number; on(event: "SIGTERM" | "SIGINT", callback: () => void): void };
+ declare const console: { error(message: string): void; log(message: string): void };
+ declare function setInterval(callback: () => void, ms: number): unknown;
+@@ -34,7 +35,7 @@ async function main(): Promise<void> {
+     try { await storage.start(); await storage.reconcile(rpc, network); if (!await storage.ready()) throw new Error("storage unavailable"); }
+     catch { await storage.close().catch(() => {}); verifier.close(); throw new Error("unable to initialize storage"); }
+   }
+-  pool = new RegtestPool(rpc, verifier, new TemplateProvider(), new SeedProvider(process.env.GPUPOOL_ADDON_PATH), process.env.GPUPOOL_OPERATOR_ADDRESS, process.env.GPUPOOL_SHARE_TARGET, Date.now, storage, network, { maxHeaderLag: Number(process.env.GPUPOOL_MAX_HEADER_LAG ?? 2), maxTipAgeSeconds: Number(process.env.GPUPOOL_MAX_TIP_AGE_SECONDS ?? 7200), minVerificationProgress: Number(process.env.GPUPOOL_MIN_VERIFICATION_PROGRESS ?? 0.999), maxConnections: Number(process.env.GPUPOOL_MAX_CONNECTIONS ?? 200), listenHost: bind });
++  pool = new RegtestPool(rpc, verifier, new TemplateProvider(), new SeedProvider(process.env.GPUPOOL_ADDON_PATH), process.env.GPUPOOL_OPERATOR_ADDRESS, process.env.GPUPOOL_SHARE_TARGET, Date.now, storage, network, { authorize: bcmAuthorization(process.env.GPUPOOL_OPERATOR_ADDRESS, process.env.BCM_SOLO_CONFIG_FILE), directCoinbase: process.env.BCM_DIRECT_COINBASE === "1", maxHeaderLag: Number(process.env.GPUPOOL_MAX_HEADER_LAG ?? 2), maxTipAgeSeconds: Number(process.env.GPUPOOL_MAX_TIP_AGE_SECONDS ?? 7200), minVerificationProgress: Number(process.env.GPUPOOL_MIN_VERIFICATION_PROGRESS ?? 0.999), maxConnections: Number(process.env.GPUPOOL_MAX_CONNECTIONS ?? 200), listenHost: process.env.BCM_SOLO_CONFIG_FILE ? "0.0.0.0" : bind });
+   const metrics = async (address?: string): Promise<unknown> => {
+     if (!storage) throw new Error("storage unavailable");
+     const data = (address ? await storage.miner(address) : await storage.pool()) as Record<string, unknown>;
+@@ -49,11 +50,17 @@ async function main(): Promise<void> {
+   const api = storage ? createReadApi({ ready: async () => pool.isReady() && await storage.ready(), pool: () => metrics(), miner: (address) => metrics(address), blocks: () => storage.blocks() }, network, (process.env.GPUPOOL_CORS_ORIGINS ?? "").split(",").map(origin => origin.trim()).filter(Boolean), bind) : undefined;
+   const notifier = new BlockNotifier(() => pool.notifyBlock());
+   try {
+-    await pool.refresh();
+-    pool.listen(integer("GPUPOOL_STRATUM_PORT"));
++    await pool.refresh().catch(() => {});
++    const stratum = integer("GPUPOOL_STRATUM_PORT");
++    pool.listen(stratum);
+     notifier.listen(integer("GPUPOOL_NOTIFY_PORT"));
+     pool.startPolling();
+     if (api) api.listen(integer("GPUPOOL_API_PORT"));
++    const bcmPath = process.env.BCM_SOLO_STATUS_FILE;
++    const bcmTimer = bcmPath ? setInterval(() => {
++      try { writeBcmStatus(bcmPath, pool.bcmStatus(stratum)); }
++      catch { console.error("BCM dashboard status write failed."); }
++    }, 2000) : undefined;
+     let stopped = false;
+     let reconciliation: Promise<void> | undefined;
+     const reconcileTimer = storage ? setInterval(() => {
+@@ -64,6 +71,7 @@ async function main(): Promise<void> {
+       if (stopped) return;
+       stopped = true;
+       if (reconcileTimer) clearInterval(reconcileTimer);
++      if (bcmTimer) clearInterval(bcmTimer);
+       notifier.close(); pool.close(); api?.close(); verifier.close();
+       void (async () => { await reconciliation; await storage?.close(); })().catch(() => { console.error("Storage shutdown failed."); });
+     };
+diff --git a/gpupool-backend/src/regtest-main.ts b/gpupool-backend/src/regtest-main.ts
+index 5fac19c..cb32688 100644
+--- a/gpupool-backend/src/regtest-main.ts
++++ b/gpupool-backend/src/regtest-main.ts
+@@ -9,6 +9,7 @@ import { RegtestPool } from "./regtest-pool";
+ import { BlockNotifier } from "./block-notifier";
+ import { Storage } from "./storage";
+ import { createReadApi } from "./read-api";
++import { bcmAuthorization, writeBcmStatus } from "./bcm-status";
+ declare const process: { env: Record<string, string | undefined>; exitCode?: number; on(event: "SIGTERM" | "SIGINT", callback: () => void): void };
+ declare const console: { error(message: string): void; log(message: string): void };
+ declare function setInterval(callback: () => void, ms: number): unknown;
+@@ -28,7 +29,7 @@ async function main(): Promise<void> {
+     try { await storage.start(); await storage.reconcile(rpc); if (!await storage.ready()) throw new Error("storage unavailable"); }
+     catch { await storage.close().catch(() => {}); verifier.close(); throw new Error("unable to initialize storage"); }
+   }
+-  pool = new RegtestPool(rpc, verifier, new TemplateProvider(), new SeedProvider(process.env.GPUPOOL_TEST_ADDON_PATH), process.env.GPUPOOL_TEST_OPERATOR_ADDRESS, process.env.GPUPOOL_TEST_SHARE_TARGET, Date.now, storage);
++  pool = new RegtestPool(rpc, verifier, new TemplateProvider(), new SeedProvider(process.env.GPUPOOL_TEST_ADDON_PATH), process.env.GPUPOOL_TEST_OPERATOR_ADDRESS, process.env.GPUPOOL_TEST_SHARE_TARGET, Date.now, storage, "regtest", { authorize: bcmAuthorization(process.env.GPUPOOL_TEST_OPERATOR_ADDRESS, process.env.BCM_SOLO_CONFIG_FILE), directCoinbase: process.env.BCM_DIRECT_COINBASE === "1" });
+   const metrics = async (address?: string): Promise<unknown> => {
+     if (!storage) throw new Error("storage unavailable");
+     const data = (address ? await storage.miner(address) : await storage.pool()) as Record<string, unknown>;
+@@ -44,10 +45,16 @@ async function main(): Promise<void> {
+   const notifier = new BlockNotifier(() => pool.notifyBlock());
+   try {
+     await pool.refresh();
+-    pool.listen(integer("GPUPOOL_TEST_STRATUM_PORT"));
++    const stratum = integer("GPUPOOL_TEST_STRATUM_PORT");
++    pool.listen(stratum);
+     notifier.listen(integer("GPUPOOL_TEST_NOTIFY_PORT"));
+     pool.startPolling();
+     if (api) api.listen(integer("GPUPOOL_TEST_API_PORT"));
++    const bcmPath = process.env.BCM_SOLO_STATUS_FILE;
++    const bcmTimer = bcmPath ? setInterval(() => {
++      try { writeBcmStatus(bcmPath, pool.bcmStatus(stratum)); }
++      catch { console.error("BCM dashboard status write failed."); }
++    }, 2000) : undefined;
+     let stopped = false;
+     let reconciliation: Promise<void> | undefined;
+     const reconcileTimer = storage ? setInterval(() => {
+@@ -58,6 +65,7 @@ async function main(): Promise<void> {
+       if (stopped) return;
+       stopped = true;
+       if (reconcileTimer) clearInterval(reconcileTimer);
++      if (bcmTimer) clearInterval(bcmTimer);
+       notifier.close(); pool.close(); api?.close(); verifier.close();
+       void (async () => { await reconciliation; await storage?.close(); })().catch(() => { console.error("Storage shutdown failed."); });
+     };
+diff --git a/gpupool-backend/src/regtest-pool.ts b/gpupool-backend/src/regtest-pool.ts
+index 99a61a3..064d207 100644
+--- a/gpupool-backend/src/regtest-pool.ts
++++ b/gpupool-backend/src/regtest-pool.ts
+@@ -20,7 +20,7 @@ declare function clearInterval(timer: unknown): void;
+ 
+ interface TemplateService { validate(value: unknown): Promise<ValidatedTemplate> }
+ interface SeedService { get(height: number): Promise<string> }
+-export interface PoolPolicy { maxHeaderLag?: number; maxTipAgeSeconds?: number; minVerificationProgress?: number; maxConnections?: number; listenHost?: "127.0.0.1" | "0.0.0.0"; onCandidateReady?: (hash: string) => void }
++export interface PoolPolicy { authorize?: (address: string, password: string) => boolean; directCoinbase?: boolean; maxHeaderLag?: number; maxTipAgeSeconds?: number; minVerificationProgress?: number; maxConnections?: number; listenHost?: "127.0.0.1" | "0.0.0.0"; onCandidateReady?: (hash: string) => void }
+ type Work = { readonly job: ShareJob; readonly headerPrefix: string; readonly coinbase: string; readonly template: ValidatedTemplate; expiresAt: number };
+ type Client = { context: LocalSessionContext; work: Map<string, Work>; vardiff?: Vardiff; lastShareAt?: number; connected: boolean; pending: number };
+ const JOB_LIFETIME_MS = 120_000;
+@@ -42,6 +42,8 @@ export class RegtestPool {
+   private templateBarrier?: Promise<void>;
+   private candidateTail: Promise<void> = Promise.resolve();
+   private candidateCount = 0;
++  private readonly recentShares: {timestamp: number; worker: string; accepted: boolean; actual: number; expected: number}[] = [];
++  private readonly recentCandidates: [number, string, boolean | null][] = [];
+   private refreshPending = false;
+   private storageFailed = false;
+   constructor(rpc: RpcTransport, private readonly verifier: ShareVerifier, private readonly templates: TemplateService, private readonly seeds: SeedService, private readonly operatorAddress: string, private readonly initialShareTarget = "00000000ffff0000000000000000000000000000000000000000000000000000", private readonly now: () => number = Date.now, private readonly storage?: Storage, private readonly network: Network = "regtest", private readonly policy: PoolPolicy = {}) {
+@@ -50,16 +52,19 @@ export class RegtestPool {
+     this.rpc = new RpcCoordinator(rpc);
+     this.adapter = new RvnNodeAdapter(this.rpc, this.network, policy.maxHeaderLag, policy.maxTipAgeSeconds, policy.minVerificationProgress);
+     this.shares = new ShareJobs(verifier, (job, share, hash) => this.submitCandidate(job, share, hash));
+-    this.server = new LocalStratumServer(this.network, (id) => ({ submit: async (share) => {
++    this.server = new LocalStratumServer(this.network, (id) => ({ authorize: policy.authorize, submit: async (share) => {
+       const owner = this.clients.get(id), work = owner?.work.get(share.jobId);
+       if (!owner || !work) return false;
+-      const minerAddress = owner.context.session.getAuthorizedLogin()?.split(".")[0];
++      const login = owner.context.session.getAuthorizedLogin();
++      const minerAddress = login?.split(".")[0];
++      const worker = login?.split(".")[1]?.slice(0, 32) || "default";
++      let actual = 0;
+       if (this.now() >= work.expiresAt) {
+         this.shares.revoke(share.jobId); owner.context.releaseJob(share.jobId); owner.work.delete(share.jobId); return false;
+       }
+       owner.pending++;
+       let accepted: boolean;
+-      try { accepted = await this.shares.submit(id, share, (hash) => { if (minerAddress && this.storage) this.storage.recordShare(minerAddress, this.now(), work.job.target, hash); }); }
++      try { accepted = await this.shares.submit(id, share, (hash) => { if (minerAddress && this.storage) this.storage.recordShare(minerAddress, this.now(), work.job.target, hash); actual = Number((1n << 256n) / (BigInt(`0x${hash}`) + 1n)); }); }
+       catch (error) {
+         // Unknown verifier/candidate status must not leave apparently valid
+         // new work live while a dead verifier or unhealthy node is in use.
+@@ -71,6 +76,9 @@ export class RegtestPool {
+         if (!owner.connected && owner.pending === 0) { this.revoke(owner); this.clients.delete(id); }
+       }
+       const client = this.clients.get(id), now = this.now();
++      this.recentShares.push({timestamp: now, worker, accepted, actual,
++        expected: accepted ? Number((1n << 256n) / (BigInt(`0x${work.job.target}`) + 1n)) : 0});
++      if (this.recentShares.length > 1000) this.recentShares.shift();
+       if (accepted && client?.vardiff && (client.lastShareAt === undefined || now > client.lastShareAt)) {
+         client.lastShareAt = now;
+         const adjusted = client.vardiff.record(now);
+@@ -100,6 +108,25 @@ export class RegtestPool {
+     const template = this.isReady() ? this.current?.template : undefined;
+     return { workers, networkTarget: template?.target ?? null, height: template ? template.height - 1 : null, templateHeight: template?.height ?? null, networkDifficulty: template ? networkDifficulty(template.target) : null };
+   }
++  bcmStatus(port: number): object {
++    const now = this.now();
++    const current = this.stats();
++    const workers = [...this.clients.values()].flatMap(client => {
++      const login = client.context.session.getAuthorizedLogin();
++      return client.connected && login ? [login.split(".")[1]?.slice(0, 32) || "default"] : [];
++    });
++    const shares = this.recentShares.filter(share => share.timestamp >= now - 900000);
++    const accepted = shares.filter(share => share.accepted);
++    return {
++      updated: now / 1000, ready: this.isReady(), protocol: "KawPoW Stratum · RVN", payout: this.operatorAddress,
++      port, workers: [...new Set(workers)].sort(), accepted: accepted.length, rejected: shares.length - accepted.length,
++      hashrate: accepted.reduce((sum, share) => sum + share.expected, 0) / 900,
++      best_share: accepted.length ? Math.max(...accepted.map(share => share.actual)) : null,
++      network_work: current.networkTarget ? Number((1n << 256n) / (BigInt(`0x${current.networkTarget}`) + 1n)) : null,
++      shares: shares.slice(-40).reverse().map(share => [share.timestamp / 1000, share.worker, share.accepted, share.actual]),
++      candidates: [...this.recentCandidates].reverse(),
++    };
++  }
+   stopForStorage(): void { this.storageFailed = true; this.current = undefined; this.adapter.health.invalidate(); }
+   port(): number | undefined { return this.server.port(); }
+   startPolling(intervalMs = 5000): void {
+@@ -180,7 +207,7 @@ export class RegtestPool {
+       client.vardiff = new Vardiff(configured > networkTarget ? configured : networkTarget, networkTarget, (1n << 256n) - 1n);
+     }
+     const minerScript = p2pkhScript(login.split(".")[0], this.network), operatorScript = p2pkhScript(this.operatorAddress, this.network);
+-    const coinbase = buildCoinbase(template.height, template.amount, minerScript, operatorScript, template.witnessCommitment, template.flags);
++    const coinbase = buildCoinbase(template.height, template.amount, minerScript, operatorScript, template.witnessCommitment, template.flags, this.policy.directCoinbase);
+     const root = applyCoinbaseBranch(template.branch, coinbase.txidInternal);
+     const header = kawpowHeader({ version: template.version, previousBlockHash: template.previousBlockHash, merkleRootInternal: root, time: template.time, bits: template.bits, target: template.target, height: template.height });
+     const job: ShareJob = Object.freeze({ id: `job_${++this.serial}`, sessionId: client.context.id, height: template.height, headerHash: header.headerHash, target: client.vardiff.target().toString(16).padStart(64, "0"), noncePrefix: client.context.prefix, chain: "rvn", network: this.network, templateId: template.id, minerScript: hex(minerScript), operatorScript: hex(operatorScript), networkTarget: template.target });
+@@ -219,6 +246,8 @@ export class RegtestPool {
+       if (this.storage) void persisted?.then(() => this.storage?.result(hash, "unknown", this.now())).catch(() => this.stopForStorage());
+       this.notifyBlock(); throw new Error("candidate submission failed");
+     }
++    this.recentCandidates.push([job.height, hash, true]);
++    if (this.recentCandidates.length > 50) this.recentCandidates.shift();
+     // The accepted block changes the parent. Do not issue or accept work on
+     // the former tip while waiting for the next verified template refresh.
+     this.current = undefined; this.adapter.health.invalidate();
+diff --git a/gpupool-backend/src/stratum-session.ts b/gpupool-backend/src/stratum-session.ts
+index cd2537b..9644ebd 100644
+--- a/gpupool-backend/src/stratum-session.ts
++++ b/gpupool-backend/src/stratum-session.ts
+@@ -6,6 +6,7 @@ export interface SessionHooks {
+   /** The implementation must find a server-issued immutable job for this session,
+    * reject duplicates/stale work and verify both the claimed mix and target. */
+   submit(share: SubmittedShare): Promise<boolean>;
++  authorize?(address: string, password: string): boolean;
+ }
+ 
+ /** A single authenticated KawPoW session. No socket or daemon access occurs here. */
+@@ -42,6 +43,7 @@ export class StratumSession {
+       const pieces = login.split(".");
+       if (pieces.length > 2 || (pieces.length === 2 && !/^[a-zA-Z0-9_-]{1,64}$/.test(pieces[1]))) return reply(false, "invalid authorization");
+       try { p2pkhScript(pieces[0], this.network); } catch { return reply(false, "invalid authorization"); }
++      if (this.hooks.authorize && !this.hooks.authorize(pieces[0], params[1])) return reply(false, "invalid authorization");
+       this.login = login;
+       return reply(true);
+     }
+diff --git a/gpupool-backend/test/coinbase.test.cjs b/gpupool-backend/test/coinbase.test.cjs
+index 507ba8c..d61fcc3 100644
+--- a/gpupool-backend/test/coinbase.test.cjs
++++ b/gpupool-backend/test/coinbase.test.cjs
+@@ -23,3 +23,19 @@ test('rejects invalid amounts, scripts, commitments and heights', () => {
+   assert.throws(() => buildCoinbase(1, 100n, a, b, '00'.repeat(38)));
+   assert.throws(() => buildCoinbase(1, 100n, a, b, commitment, '00'.repeat(100)));
+ });
++
++test('BCM direct coinbase pays the entire spendable reward to the miner', () => {
++  const minerScript = Buffer.from(miner, 'hex');
++  const operatorScript = Buffer.from(operator, 'hex');
++  const amount = 500000000001n;
++  const result = buildCoinbase(1, amount, minerScript, operatorScript, commitment, '', true);
++  assert.equal(result.minerAmount, amount);
++  assert.equal(result.operatorAmount, 0n);
++  const tx = Buffer.from(result.strippedHex, 'hex');
++  const start = 46 + tx[41];
++  assert.equal(tx[start], 2);
++  assert.equal(tx.readBigUInt64LE(start + 1), amount);
++  assert.equal(tx.subarray(start + 10, start + 35).toString('hex'), minerScript.toString('hex'));
++  assert.equal(tx.readBigUInt64LE(start + 35), 0n);
++  assert.equal(tx.subarray(start + 44, start + 82).toString('hex'), commitment);
++});
