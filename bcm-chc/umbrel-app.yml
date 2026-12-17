@@ -3,12 +3,12 @@
   "id": "bcm-chc",
   "name": "BCM Chipcoin Node (Development)",
   "category": "Finance",
-  "version": "0.1.0-dev.1",
+  "version": "0.1.0-dev.2",
   "tagline": "Your own Chipcoin mainnet node",
   "description": "Chipcoin Core for Linux AMD64 with full validation from genesis, persistent chain storage, and a BCM sync dashboard. Mainnet disk use grows with the chain.",
   "developer": "Bluefields Cryptocurrency Mining",
   "website": "https://github.com/DOCH2020/BCM",
-  "repo": "https://github.com/DOCH2020/BCM/tree/3e181153e71573a5d5419ec98449815e0dbb61fb/build-sources/bcm-altcoin-nodes/bcm-chc",
+  "repo": "https://github.com/DOCH2020/BCM/tree/9f5e8a2f117a2e6dd90828ecb0f28b4b59cc64d3/build-sources/bcm-altcoin-nodes/bcm-chc",
   "support": "https://github.com/DOCH2020/BCM/issues",
   "port": 8113,
   "gallery": [],
@@ -25,5 +25,5 @@
   ],
   "submitter": "DOCH2020",
   "icon": "https://raw.githubusercontent.com/DOCH2020/BCM/main/bcm-chc-icon.png",
-  "releaseNotes": "First AMD64 development listing. Includes full validation from genesis, a private Core API, and the BCM sync dashboard. Local tests verified initial mainnet blocks. Full sync and the native Umbrel lifecycle remain unverified."
+  "releaseNotes": "Adds the BCM crystal coin to the dashboard, clearer mainnet sync stages and live database size. The node keeps the same chain and setup storage."
 }
