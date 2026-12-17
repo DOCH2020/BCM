@@ -1,5 +1,6 @@
 *
 !src/
 !src/**
+src/chipcoin_node.py
 !artwork/
 !artwork/*.png

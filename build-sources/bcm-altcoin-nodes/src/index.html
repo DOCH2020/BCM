@@ -10,7 +10,8 @@
 <body>
 <main>
   <header>
-    <img src="/coin.png" width="78" height="78" alt="">
+    <img id="coin" data-src="/coin.png" width="78" height="78" alt="" hidden>
+    <span id="ticker" aria-hidden="true" hidden></span>
     <div><h1 id="name">BCM Node</h1><p id="algorithm"></p></div>
   </header>
   <section>
@@ -20,11 +21,12 @@
     <dl>
       <div><dt>Validated height</dt><dd id="height">—</dd></div>
       <div><dt id="network-label">Known network height</dt><dd id="network-height">—</dd></div>
+      <div id="peers-row" hidden><dt>Connected peers</dt><dd id="peers">—</dd></div>
       <div><dt>Free storage</dt><dd id="free">—</dd></div>
     </dl>
   </section>
   <section>
-    <h2>Pruned storage</h2>
+    <h2 id="storage-title">Chain storage</h2>
     <p id="pruning"></p>
     <form id="setup" hidden>
       <label for="password">Umbrel app password</label>

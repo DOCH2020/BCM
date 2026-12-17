@@ -1,4 +1,4 @@
-"""Private node RPC and first-run controls for the two BCM node apps."""
+"""Private node APIs and first-run controls for BCM node apps."""
 
 import base64
 from hmac import compare_digest
@@ -43,6 +43,12 @@ PROFILES = {
             "-maxconnections=16", "-dbcache=256", "-par=2", "-printtoconsole=1",
         ],
     },
+    "chc": {
+        "name": "Chipcoin", "algorithm": "CHC · Mainnet",
+        "pruning": "Full validation from genesis. The chain database grows as the network adds blocks.",
+        "port": 8113, "rpc_port": 8080,
+        "command": [sys.executable, str(ASSETS / "chipcoin_node.py")],
+    },
 }
 CHAIN = os.environ["BCM_CHAIN"]
 PROFILE = PROFILES[CHAIN]
@@ -52,6 +58,23 @@ snapshot = {}
 
 
 def poll_node():
+    if CHAIN == "chc":
+        url = f"http://127.0.0.1:{PROFILE['rpc_port']}/v1/status"
+        with OPENER.open(url, timeout=3) as response:
+            result = json.loads(response.read(256 * 1024))
+        if result["network"] != "mainnet" or result["chain_id"] != "chipcoin-mainnet-1":
+            return {"wrong_network": True}
+        height = result["height"]
+        peers = result["operational_peer_count"]
+        sync = result["sync"]
+        target = max(height, sync["remote_height"] or 0, sync["best_header_height"] or 0)
+        synced = peers > 0 and sync["phase"] == "synced" and height == target
+        network_height = target if synced or target > height else None
+        return {
+            "height": height, "network_height": network_height, "peers": peers,
+            "progress": height / network_height if network_height else None,
+            "synced": synced, "waiting_for_peers": peers == 0,
+        }
     headers = {"Content-Type": "application/json"}
     if CHAIN == "rvn":
         auth = base64.b64encode((NODE / ".cookie").read_bytes().strip()).decode()
@@ -114,7 +137,7 @@ class Handler(BaseHTTPRequestHandler):
         route = urlsplit(self.path).path
         assets = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript"),
                   "/style.css": ("style.css", "text/css"), "/coin.png": ("coin.png", "image/png")}
-        if route in assets:
+        if route in assets and (route != "/coin.png" or CHAIN != "chc"):
             name, content_type = assets[route]
             self.respond(200, (ASSETS / name).read_bytes(), content_type)
         elif route == "/status":

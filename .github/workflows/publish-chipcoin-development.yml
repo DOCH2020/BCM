@@ -1,0 +1,104 @@
+name: Publish BCM Chipcoin development image
+
+on:
+  push:
+    branches: [release/chipcoin-image]
+    paths: [.github/workflows/publish-chipcoin-development.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-bcm-chipcoin-dev-1
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'DOCH2020/BCM' && github.ref == 'refs/heads/release/chipcoin-image'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      packages: write
+    env:
+      IMAGE: ghcr.io/doch2020/bcm-chc:0.1.0-dev.1
+      SOURCE_RELEASE: bcm-chc-dev.1-sources
+      CORE_RELEASE: https://github.com/chipcoin-protocol/chipcoin/releases/download/mainnet-v0.1.4.2
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Verify the upstream Core image and build the app
+        working-directory: build-sources/bcm-altcoin-nodes
+        run: |
+          set -euo pipefail
+          tarball="$RUNNER_TEMP/chipcoin-core.tar.gz"
+          curl -fsSL --proto '=https' --retry 3 "$CORE_RELEASE/mainnet-v0.1.4.2-docker-linux-amd64.tar.gz" -o "$tarball"
+          echo "efbab7ea748691c3fe43116b93ee6671fcc0f885bb217c173019640c050f3cb7  $tarball" | sha256sum -c -
+          docker load -i "$tarball"
+          core=chipcoin-mainnet:0.1.4.2
+          test "$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$core")" \
+            = bcb971927806da13e44410f371c3fed21b23e068
+          docker tag "$core" bcm-chipcoin-core:dev
+          docker build --platform linux/amd64 --file Dockerfile.chipcoin --tag "$IMAGE" \
+            --label org.opencontainers.image.source=https://github.com/DOCH2020/BCM \
+            --label "org.opencontainers.image.documentation=https://github.com/DOCH2020/BCM/releases/tag/$SOURCE_RELEASE" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=${IMAGE##*:}" .
+          docker run --rm --network none --entrypoint python3 "$IMAGE" -c '
+          from importlib.metadata import version
+          from pathlib import Path
+          assert version("chipcoin-v2") == "0.1.4.2"
+          assert Path("/usr/share/doc/chipcoin/LICENSE").is_file()
+          assert Path("/usr/share/doc/chipcoin/IMAGE-LICENSES.md").is_file()
+          assert "/wallet/balance" not in Path("/opt/bcm/app.py").read_text()
+          '
+
+      - name: Publish matching sources and notices
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/chipcoin-sources"
+          cd "$RUNNER_TEMP/chipcoin-sources"
+          cat > SHA256SUMS <<'EOF'
+          dee75d4325c90349d0533687d8208c5921abba9c677b445f4bc77b36c72a85e3  mainnet-v0.1.4.2-source.tar.gz
+          297420c57c0093358144543db9f9638a1211c337a3c07c6605201b5eb348e66b  mainnet-v0.1.4.2-third-party-sources.tar.gz
+          f635cb4b364ce3bcdc65440b2a45ff270a3da78eb254a91b3e0c8d123ef0a8dd  mainnet-v0.1.4.2-image-sbom.cdx.json
+          78563cb8078f5fe24365d5ed20ba940f9d7ceaa2380e47f238cd3aa24bbe45b8  IMAGE-LICENSES.md
+          EOF
+          mapfile -t assets < <(awk '{print $2}' SHA256SUMS)
+          for asset in "${assets[@]}"; do
+            curl -fsSL --proto '=https' --retry 3 "$CORE_RELEASE/$asset" -o "$asset"
+          done
+          sha256sum -c SHA256SUMS
+          gh release create "$SOURCE_RELEASE" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --latest=false --title 'BCM Chipcoin dev.1 corresponding sources' \
+            --notes 'Matching upstream AMD64 Core and third-party sources, component notices and SBOM for BCM Chipcoin 0.1.0-dev.1.' \
+            "${assets[@]}" SHA256SUMS
+
+      - name: Publish the image to GHCR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          if result=$(docker buildx imagetools inspect "$IMAGE" 2>&1); then
+            echo 'The candidate tag already exists.' >&2
+            exit 1
+          elif [[ "$result" != *'not found'* && "$result" != *'manifest unknown'* ]]; then
+            printf '%s\n' "$result" >&2
+            exit 1
+          fi
+          docker push "$IMAGE"
+          for delay in 0 2 4 8 16 30; do
+            sleep "$delay"
+            if digest=$(docker buildx imagetools inspect "$IMAGE" --format '{{.Manifest.Digest}}') \
+              && [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              printf 'Published `%s@%s`.\n' "$IMAGE" "$digest" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo 'The pushed image did not become readable within one minute.' >&2
+          exit 1

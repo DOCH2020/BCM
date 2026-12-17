@@ -1,0 +1,56 @@
+x-service: &service
+  image: bcm-chc:dev
+  platform: linux/amd64
+  user: "1000:1000"
+  init: true
+  read_only: true
+  restart: "on-failure:3"
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - "/tmp:rw,size=64m,mode=1777"
+  logging:
+    driver: json-file
+    options:
+      max-size: 5m
+      max-file: "2"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: bcm-chc_node_1
+      APP_PORT: "8113"
+  storage_init:
+    <<: *service
+    user: "0:0"
+    command: [init]
+    network_mode: none
+    restart: "no"
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    mem_limit: 64m
+    volumes:
+      - ${APP_DATA_DIR}/data/chain:/node
+      - ${APP_DATA_DIR}/data/settings:/settings
+  node:
+    <<: *service
+    command: [node]
+    depends_on:
+      storage_init:
+        condition: service_completed_successfully
+    cpus: 2
+    mem_limit: 2g
+    stop_grace_period: 180s
+    volumes:
+      - ${APP_DATA_DIR}/data/chain:/node
+      - ${APP_DATA_DIR}/data/settings:/settings:ro
+  dashboard:
+    <<: *service
+    command: [dashboard]
+    network_mode: service:node
+    depends_on: [node]
+    mem_limit: 128m
+    environment:
+      BCM_SETUP_PASSWORD: ${APP_PASSWORD:?Umbrel app password is required}
+    volumes:
+      - ${APP_DATA_DIR}/data/chain:/node:ro
+      - ${APP_DATA_DIR}/data/settings:/settings

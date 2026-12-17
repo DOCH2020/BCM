@@ -1,6 +1,6 @@
 # BCM Monero and Ravencoin nodes
 
-These Linux AMD64 Umbrel development packages share a BCM sync dashboard, a container build, and a first-run setup flow. Each app has its own chain data and crystal coin artwork.
+The Monero and Ravencoin Linux AMD64 Umbrel packages share a BCM sync dashboard, a container build, and a first-run setup flow. Each app has its own chain data and crystal coin artwork. [Chipcoin development builds](bcm-chc/README.md) reuse the dashboard and setup flow with a separate Core image and full chain validation.
 
 | App | Upstream daemon | Storage configuration | Dashboard port |
 | --- | --- | --- | --- |
