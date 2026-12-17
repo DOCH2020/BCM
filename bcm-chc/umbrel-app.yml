@@ -3,12 +3,12 @@
   "id": "bcm-chc",
   "name": "BCM Chipcoin Node (Development)",
   "category": "Finance",
-  "version": "0.1.0-dev.6",
+  "version": "0.1.0-dev.7",
   "tagline": "Your Chipcoin node and SOLO mining dashboard",
   "description": "Chipcoin Core for Linux AMD64 with full validation from genesis, persistent chain storage, and a BCM sync dashboard. Mainnet disk use grows with the chain. Adds opt-in SOLO mining for a Chipcoin-compatible SHA-256d miner using a public payout address from your existing wallet. Linux AMD64 development release.",
   "developer": "Bluefields Cryptocurrency Mining",
   "website": "https://github.com/DOCH2020/BCM",
-  "repo": "https://github.com/DOCH2020/BCM/tree/72e95148084324dd53c855b172fd3c255462958c/build-sources/bcm-altcoin-nodes",
+  "repo": "https://github.com/DOCH2020/BCM/tree/8f54b10d2e2af08f095ce27507ae3accd6c71e5f/build-sources/bcm-altcoin-nodes",
   "support": "https://github.com/DOCH2020/BCM/issues",
   "port": 8113,
   "gallery": [],
@@ -25,5 +25,5 @@
   ],
   "submitter": "DOCH2020",
   "icon": "https://raw.githubusercontent.com/DOCH2020/BCM/main/bcm-chc-icon.png",
-  "releaseNotes": "Adds the BCM first-run setup for the Umbrel app password, public payout address, and storage confirmation. The mining dashboard opens after setup. Chipcoin uses full chain storage. Existing chain data and miner passwords are preserved."
+  "releaseNotes": "Matches the BCM node status layout with the Chipcoin blue theme. Adds a prominent verification percentage and one row for validated height, known headers, peers, and free storage. The status badge checks the configured mainnet chain identity. Existing data and mining setup are preserved."
 }

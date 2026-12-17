@@ -24,7 +24,7 @@
         "BCM_SOLO_ENABLED": "1",
         "BCM_MINER_HOST_IP": "${BCM_MINER_HOST_IP:-127.0.0.1}"
       },
-      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.6@sha256:7476ddd999287ce80e0a478176262fdf5aa98459550420f442947939991bb4d4",
+      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.7@sha256:572fa9f375954c5ad3e52970f454dfe5d5b63107046d1c47459f9bb14a0fbc81",
       "init": true,
       "logging": {
         "driver": "json-file",
@@ -64,7 +64,7 @@
           "required": true
         }
       },
-      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.6@sha256:7476ddd999287ce80e0a478176262fdf5aa98459550420f442947939991bb4d4",
+      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.7@sha256:572fa9f375954c5ad3e52970f454dfe5d5b63107046d1c47459f9bb14a0fbc81",
       "init": true,
       "logging": {
         "driver": "json-file",
@@ -105,7 +105,7 @@
       "command": [
         "init"
       ],
-      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.6@sha256:7476ddd999287ce80e0a478176262fdf5aa98459550420f442947939991bb4d4",
+      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.7@sha256:572fa9f375954c5ad3e52970f454dfe5d5b63107046d1c47459f9bb14a0fbc81",
       "init": true,
       "logging": {
         "driver": "json-file",
@@ -147,7 +147,7 @@
         "python3",
         "/opt/bcm/solo_runner.py"
       ],
-      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.6@sha256:7476ddd999287ce80e0a478176262fdf5aa98459550420f442947939991bb4d4",
+      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.7@sha256:572fa9f375954c5ad3e52970f454dfe5d5b63107046d1c47459f9bb14a0fbc81",
       "init": true,
       "logging": {
         "driver": "json-file",
