@@ -3,12 +3,12 @@
   "id": "bcm-xmr",
   "name": "BCM Monero Node (Development)",
   "category": "Finance",
-  "version": "0.1.0-dev.4",
+  "version": "0.1.0-dev.5",
   "tagline": "Your Monero node and SOLO mining dashboard",
   "description": "Pruned Monero daemon and BCM sync dashboard. Review available storage before starting sync. Linux AMD64 development package. Adds opt-in SOLO mining for a XMRig RandomX CPU miner using a public payout address from your existing wallet. Linux AMD64 development release.",
   "developer": "Bluefields Cryptocurrency Mining",
   "website": "https://github.com/DOCH2020/BCM",
-  "repo": "https://github.com/DOCH2020/BCM/tree/72e95148084324dd53c855b172fd3c255462958c/build-sources/bcm-altcoin-nodes",
+  "repo": "https://github.com/DOCH2020/BCM/tree/4d63c0281d045918089e491cd888c0d9eadf50a3/build-sources/bcm-altcoin-nodes",
   "support": "https://github.com/DOCH2020/BCM/issues",
   "port": 8111,
   "icon": "https://raw.githubusercontent.com/DOCH2020/BCM/main/build-sources/bcm-altcoin-nodes/artwork/bcm-xmr-crystal.png",
@@ -25,5 +25,5 @@
     "data/chain/*"
   ],
   "submitter": "DOCH2020",
-  "releaseNotes": "Adds the BCM first-run setup for the Umbrel app password, public payout address, and storage confirmation. The mining dashboard opens after setup. Fresh nodes can choose pruned or full storage. Existing chain data and miner passwords are preserved."
+  "releaseNotes": "Adds the BCM Node status layout with a prominent verification percentage and a row for validated height, known network height, peers, and free storage. Preserves coin colors, chain data, and mining setup."
 }
