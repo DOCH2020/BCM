@@ -140,44 +140,46 @@
   <details id="node-details" class="panel node-details" open>
     <summary><strong>Node status</strong><span id="status" class="pill" aria-live="polite">Connecting…</span></summary>
     <div class="node-detail-body">
-  <button id="edit-payout" type="button" hidden>Edit payout address</button>
-  <div class="tiles overview-tiles metric-strip node-strip">
-    <div class="tile"><span class="eyebrow">Validated height</span><strong id="height">—</strong></div>
-    <div class="tile"><span class="eyebrow" id="network-label">Known header height</span><strong id="network-height">—</strong></div>
-    <div class="tile"><span class="eyebrow">Peers</span><strong id="peers">—</strong></div>
-    <div class="tile"><span class="eyebrow">Free storage</span><strong id="free">—</strong></div>
-  </div>
-  <section id="sync-card" class="panel" aria-labelledby="sync-heading">
-    <div class="section-head">
-      <h2 id="sync-heading">Network sync</h2>
-    </div>
-    <progress id="progress" max="1" value="0" aria-label="Estimated sync progress"></progress>
-  </section>
-  <section id="setup" class="panel" hidden aria-labelledby="setup-title">
-    <h2 id="setup-title">Start syncing</h2>
-    <form class="node-setup">
-      <label for="password">Umbrel app password</label>
-      <input id="password" type="password" autocomplete="off" required>
-      <button>Start node sync</button>
-      <p id="result" class="note" aria-live="polite"></p>
-    </form>
-  </section>
-  <div class="columns service-columns node-panels">
-    <section class="panel" aria-labelledby="network-title">
-      <h2 id="network-title">Node details</h2>
-      <dl class="rows">
-        <div><dt>Chain</dt><dd id="chain-id">—</dd></div>
-        <div><dt>Sync phase</dt><dd id="phase">—</dd></div>
+      <nav class="node-links" aria-label="Node details">
+        <a href="#node-storage">Blockchain storage</a>
+        <a href="#node-network">Sync and peers</a>
+        <button id="edit-payout" type="button" hidden>Edit payout address</button>
+      </nav>
+      <div class="sync-row">
+        <strong id="progress-text">—</strong>
+        <span id="sync-heading" class="muted">Estimated verification progress</span>
+      </div>
+      <progress id="progress" max="1" value="0" aria-labelledby="sync-heading"></progress>
+      <dl class="node-status-metrics">
+        <div><dt>Validated height</dt><dd id="height">—</dd></div>
+        <div><dt id="network-label">Known header height</dt><dd id="network-height">—</dd></div>
+        <div><dt>Peer connections</dt><dd id="peers">—</dd></div>
+        <div><dt>Available storage</dt><dd id="free">—</dd></div>
       </dl>
-    </section>
-    <section class="panel" aria-labelledby="storage-title">
-      <h2 id="storage-title">Chain storage</h2>
-      <p id="pruning" class="muted"></p>
-      <dl id="database" class="rows" hidden>
-        <div><dt>Database size</dt><dd id="database-size">—</dd></div>
-      </dl>
-    </section>
-  </div>
+      <p class="note">Header height can be ahead of verified blocks. Mining starts once the node is synchronized and the chain is verified.</p>
+      <details id="node-network" class="node-extra">
+        <summary>Sync and peers</summary>
+        <dl class="rows">
+          <div><dt>Chain</dt><dd id="chain-id">—</dd></div>
+          <div><dt>Sync phase</dt><dd id="phase">—</dd></div>
+        </dl>
+      </details>
+      <details id="node-storage" class="node-extra">
+        <summary id="storage-title">Chain storage</summary>
+        <p id="pruning" class="muted"></p>
+        <dl id="database" class="rows" hidden>
+          <div><dt>Database size</dt><dd id="database-size">—</dd></div>
+        </dl>
+      </details>
+      <section id="setup" class="panel" hidden aria-labelledby="setup-title">
+        <h2 id="setup-title">Start syncing</h2>
+        <form class="node-setup">
+          <label for="password">Umbrel app password</label>
+          <input id="password" type="password" autocomplete="off" required>
+          <button>Start node sync</button>
+          <p id="result" class="note" aria-live="polite"></p>
+        </form>
+      </section>
     </div>
   </details>
   <footer><span>&copy; Bluefields Cryptocurrency Mining (BCM)</span><span>Local Umbrel installation</span></footer>

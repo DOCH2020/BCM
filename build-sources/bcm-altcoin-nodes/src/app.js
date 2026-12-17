@@ -202,9 +202,10 @@ async function refresh() {
     byId('network-label').textContent = ['CHC', 'RVN'].includes(data.ticker) ? 'Known header height' : 'Known network height';
     byId('height').textContent = node.height == null ? '—' : count.format(node.height);
     byId('network-height').textContent = node.network_height == null ? '—' : count.format(node.network_height);
-    byId('free').textContent = `${count.format(Math.floor(data.disk_free / 2 ** 30))} GiB`;
-    const estimated = node.progress == null ? null : Math.min(1, Math.max(0, node.progress));
+    byId('free').textContent = `${size.format(data.disk_free / 2 ** 30)} GiB`;
+    const estimated = node.synced ? 1 : node.progress == null ? null : Math.min(1, Math.max(0, node.progress));
     byId('progress').value = estimated ?? 0;
+    byId('progress-text').textContent = estimated == null ? '—' : percent.format(estimated);
     let message = 'Waiting for you to start sync';
     if (node.wrong_network) message = 'Unexpected node network';
     else if (node.synced) message = 'Synced';
@@ -212,8 +213,7 @@ async function refresh() {
     else if (estimated != null) message = `Synchronizing · ${percent.format(estimated)} estimated`;
     else if (data.started) message = 'Waiting for node status';
     byId('setup').hidden = data.started || Object.hasOwn(data, 'solo_configured');
-    byId('status').textContent = message;
-    byId('sync-card').dataset.state = node.synced ? 'synced' : data.started ? 'running' : 'idle';
+    byId('status').textContent = isChipcoin && node.synced ? 'CHC chain verified' : message;
     byId('chain-id').textContent = ['main', 'mainnet'].includes(node.chain_id) ? 'Mainnet' : node.chain_id || '—';
     const phase = phases[node.phase] || (estimated != null ? 'Validating blocks' : '—');
     byId('phase').textContent = node.synced ? 'Caught up' : node.waiting_for_peers ? 'Waiting for peers' : phase;
@@ -305,6 +305,12 @@ byId('solo-cancel').addEventListener('click', async () => {
 
 byId('solo-estimate-rate').addEventListener('input', renderEstimate);
 byId('solo-estimate-unit').addEventListener('change', renderEstimate);
+
+for (const link of document.querySelectorAll('.node-links a')) {
+  link.addEventListener('click', () => {
+    byId(link.hash.slice(1)).open = true;
+  });
+}
 
 async function poll() {
   await refresh();

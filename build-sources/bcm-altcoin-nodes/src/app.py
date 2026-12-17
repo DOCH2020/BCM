@@ -128,10 +128,14 @@ def solo_address_valid(address):
 
 def poll_node():
     if CHAIN == "chc":
+        from chipcoin.config import get_network_config
+
+        mainnet = get_network_config("mainnet")
         url = f"http://127.0.0.1:{PROFILE['rpc_port']}/v1/status"
         with OPENER.open(url, timeout=3) as response:
             result = json.loads(response.read(256 * 1024))
-        if result["network"] != "mainnet" or result["chain_id"] != "chipcoin-mainnet-1":
+        if (result["network"] != mainnet.name or result["chain_id"] != mainnet.chain_id
+                or result["genesis_hash"] != mainnet.canonical_genesis_hash):
             return {"wrong_network": True}
         height = result["height"]
         peers = result["operational_peer_count"]
@@ -141,14 +145,13 @@ def poll_node():
         network_height = target if synced or target > (height or 0) else None
         mining = {}
         if synced and SOLO_ENABLED:
-            from chipcoin.config import get_network_config
             from chipcoin.consensus.params import target_block_time_seconds_for_height
             from chipcoin.consensus.pow import bits_to_target
 
             next_height = height + 1
             next_target = bits_to_target(result["expected_next_bits"])
             expected_work = (1 << 256) // (next_target + 1)
-            spacing = target_block_time_seconds_for_height(next_height, get_network_config("mainnet").params)
+            spacing = target_block_time_seconds_for_height(next_height, mainnet.params)
             mining = {"network_work": expected_work, "network_hashrate": expected_work / spacing}
         return {
             "height": height, "network_height": network_height, "peers": peers,
