@@ -40,13 +40,12 @@ assert retry["reason"]=="already_accepted", retry
 print("BCM-generated Chipcoin block accepted at Devnet height",job.height)
 
 import os
-import secrets
 import socket
 from struct import pack
 import subprocess
 import sys
 from chipcoin.consensus.hashes import double_sha256
-secret=secrets.token_hex(16)
+secret="x"
 Path("/tmp/miner-password").write_text(secret,encoding="utf-8")
 env={**os.environ,"BCM_SOLO_PASSWORD_FILE":"/tmp/miner-password","BCM_SOLO_ADDRESS":payout,
      "BCM_SOLO_STATUS_FILE":"/settings/solo-status.json"}

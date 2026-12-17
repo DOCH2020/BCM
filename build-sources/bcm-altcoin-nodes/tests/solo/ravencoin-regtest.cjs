@@ -1,5 +1,7 @@
 const assert=require('node:assert/strict');
 const net=require('node:net');
+const fs=require('node:fs');
+const {bcmAuthorization}=require('/app/dist/bcm-status.js');
 const {LocalRpc}=require('/app/dist/local-rpc.js');
 const {KawpowPool}=require('/app/dist/kawpow-pool.js');
 const {TemplateProvider}=require('/app/dist/template-provider.js');
@@ -14,8 +16,12 @@ const wait=async(predicate)=>{const until=Date.now()+20000;while(!await predicat
   await wait(async()=>{try {state=await rpc.call('getblockchaininfo');return true}catch{return false}});
   assert.equal(state.chain,'regtest'); assert.equal(state.blocks,0);
   const verifier=new KawpowPool('/app/native/kawpow.node');
+  const config='/tmp/rvn-solo-regtest.json';
+  fs.writeFileSync(config,JSON.stringify({address,miner_password:'x'}),{mode:0o600});
+  const authorize=bcmAuthorization(address,config);
+  assert.equal(authorize(address,'incorrect'),false);
   const pool=new RegtestPool(rpc,verifier,new TemplateProvider(),new SeedProvider('/app/native/kawpow.node'),
-    address,undefined,Date.now,undefined,'regtest',{directCoinbase:true});
+    address,undefined,Date.now,undefined,'regtest',{directCoinbase:true,authorize});
   let sock;
   try {
     await pool.refresh();

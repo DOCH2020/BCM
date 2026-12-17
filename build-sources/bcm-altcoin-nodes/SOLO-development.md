@@ -1,8 +1,10 @@
 # BCM SOLO mining development
 
-Use the installed BCM BCH dashboard as the reference. The shared node dashboard adds a miner summary, Block Smasher, workers, recent shares with a share-work chart, miner connection details, a block-time estimate, and candidates. The dashboard shows these sections when a local backend supplies fresh telemetry. Coin artwork and colors come from each existing BCM node package.
+Use the installed BCM BCH dashboard as the reference. The first-run page asks for the Umbrel app password, a public payout address, and storage confirmation. Ravencoin and Monero offer pruned or full storage for a new sync. Chipcoin validates and stores the full chain. An existing installation keeps its storage mode.
 
-The pool receives a public receiving address and a separate miner connection password. It does not load a wallet, request a seed phrase, or sign a payout transaction. SOLO payouts are created by the chain's coinbase. Shares are used for monitoring.
+Saving first-run setup opens the miner dashboard and starts node sync. Mining waits for a synchronized, eligible node. The dashboard shows a miner summary, Block Smasher, workers, recent shares with a share-work chart, connection details, a block-time estimate, and candidates. Each ticker keeps its crystal artwork and colors.
+
+New setups use the standard Stratum password `x`. Existing miner passwords remain valid, including after a payout edit. The setup password stays in Umbrel. SOLO payouts are created by the chain's coinbase and go to the configured public address.
 
 ## Chipcoin
 
@@ -34,12 +36,12 @@ Each source package has an opt-in `compose.solo.yml` for use alongside its `dock
 | RVN | 3394 | KAWPOW GPU | Ravencoin mainnet P2PKH |
 | XMR | 3395 | XMRig RandomX CPU | Primary Monero mainnet address |
 
-The overlays publish only the Stratum port on host loopback by default. Set `BCM_MINER_HOST_IP` to the development host's private interface address for a LAN miner. Stratum uses plaintext credentials, so use the separate miner password on a trusted network. The dashboard setup endpoint requires the Umbrel app password and persists the miner configuration in the app's private settings directory.
+The overlays publish only the Stratum port on host loopback by default. Set `BCM_MINER_HOST_IP` to the development host's private interface address for a LAN miner. Stratum uses plaintext and the standard password is public, so keep the listener on a trusted network. The dashboard setup endpoint requires the Umbrel app password and persists the miner configuration in the app's private settings directory.
 
 CHC and XMR store recent shares and candidate history locally in SQLite and periodically recheck recent candidates. RVN uses the upstream accounting database and reconciliation. Its BCM live share and candidate list starts fresh whenever the backend restarts.
 
 ## Release status
 
-The BCM community store ships these as development releases. SOLO starts after the operator saves mining setup. The published packages pin the container digests. The build tags above are for local development. Native Umbrel installation, production miner connectivity, mainnet payouts, and load measurements on representative Umbrel hardware are pending. Before release, test the packaged services with a real miner for each protocol and compare sync progress, storage I/O, memory use, and share latency to the node-only baseline. Pin published images by digest.
+The BCM community store ships these as development releases. The published packages pin the container digests. The build tags above are for local development. This setup flow is tested with isolated chain data. Mainnet payouts and load measurements on representative Umbrel hardware remain pending.
 
 The isolated checks are in `tests/solo/`. Run the Python clients with `PYTHONPATH=/opt/bcm` in the matching node's container namespace. Run the Ravencoin client inside the patched backend container in the isolated Ravencoin daemon's namespace. The clients assume the loopback ports defined in each script, temporary chain storage, and disabled external networking. The Chipcoin test reads the public fixture from the pinned Core checkout and checks the dashboard in the same namespace. The setup test uses an empty temporary `/settings` with the SOLO flag enabled and a throwaway app password.

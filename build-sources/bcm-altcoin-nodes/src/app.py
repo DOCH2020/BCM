@@ -62,6 +62,44 @@ OPENER = build_opener(ProxyHandler({}))
 PASSWORD = ""
 SOLO_ENABLED = os.environ.get("BCM_SOLO_ENABLED") == "1"
 snapshot = {}
+setup_lock = threading.Lock()
+
+
+def read_solo_config():
+    try:
+        with SOLO_CONFIG.open("rb") as data:
+            config = json.loads(data.read(1024))
+        if isinstance(config.get("address"), str) and 0 < len(config["address"]) <= 100:
+            return config
+    except (OSError, ValueError, AttributeError):
+        pass
+    return None
+
+
+def storage_mode(config):
+    if CHAIN == "chc":
+        return "full"
+    return "full" if config and config.get("storage") == "full" else "pruned"
+
+
+def node_started(config):
+    return START.is_file() or bool(config and config.get("storage") in ("pruned", "full"))
+
+
+def node_command(config):
+    command = PROFILE["command"].copy()
+    if CHAIN == "rvn" and storage_mode(config) == "full":
+        command[command.index("-prune=10240")] = "-prune=0"
+    if CHAIN == "xmr":
+        if storage_mode(config) == "full":
+            command.remove("--prune-blockchain")
+            command.remove("--sync-pruned-blocks")
+        if SOLO_ENABLED:
+            command.remove("--restricted-rpc")
+            command.remove("--rpc-bind-port=18081")
+            command.extend(["--rpc-bind-port=18089", "--rpc-restricted-bind-ip=127.0.0.1",
+                            "--rpc-restricted-bind-port=18081"])
+    return command
 
 
 def solo_address_valid(address):
@@ -164,7 +202,7 @@ def poll_forever():
     global snapshot
     while True:
         try:
-            snapshot = poll_node() if START.is_file() else {}
+            snapshot = poll_node() if node_started(read_solo_config()) else {}
         except (OSError, ValueError, KeyError, TypeError):
             snapshot = {}
         time.sleep(10)
@@ -195,24 +233,26 @@ class Handler(BaseHTTPRequestHandler):
             name, content_type = assets[route]
             self.respond(200, (ASSETS / name).read_bytes(), content_type)
         elif route == "/status":
+            config = read_solo_config() if SOLO_ENABLED else None
+            started = node_started(config)
+            mode = storage_mode(config)
             status = {
                 "name": PROFILE["name"], "ticker": CHAIN.upper(), "algorithm": PROFILE["algorithm"],
-                "pruning": PROFILE["pruning"], "started": START.is_file(),
+                "pruning": PROFILE["pruning"] if CHAIN == "chc" or mode == "pruned"
+                else "Full blockchain storage. Disk usage grows as the network adds blocks.",
+                "started": started,
                 "disk_free": shutil.disk_usage(NODE).free, "node": snapshot,
             }
             if SOLO_ENABLED:
-                status["solo_configured"] = SOLO_CONFIG.is_file()
+                status["solo_configured"] = config is not None and started
+                status["storage_mode"] = mode
+                status["storage_locked"] = started or CHAIN == "chc"
                 status["miner_host"] = os.environ.get("BCM_MINER_HOST_IP", "127.0.0.1")
                 status["miner_port"] = PROFILE["miner_port"]
                 status["miner_protocol"] = PROFILE["miner_protocol"]
-                if status["solo_configured"]:
-                    try:
-                        with SOLO_CONFIG.open("rb") as data:
-                            address = json.loads(data.read(1024))["address"]
-                        if isinstance(address, str) and len(address) <= 100:
-                            status["miner_address"] = address
-                    except (OSError, ValueError, TypeError, KeyError):
-                        pass
+                if config:
+                    status["miner_address"] = config["address"]
+                    status["miner_uses_default"] = config.get("miner_password") == "x"
                 try:
                     with (SETTINGS / "solo-status.json").open("rb") as data:
                         mining = json.loads(data.read(65_536))
@@ -235,7 +275,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlsplit(self.path).path
         solo = SOLO_ENABLED and path == "/solo/setup"
-        if path != "/start" and not solo:
+        if not solo and (path != "/start" or SOLO_ENABLED):
             self.respond(404, {"error": "Page not found"})
             return
         origin = self.headers.get("Origin", "")
@@ -272,25 +312,33 @@ class Handler(BaseHTTPRequestHandler):
 
     def configure_solo(self, payload):
         address = payload.get("address")
-        miner_password = payload.get("miner_password")
         if not solo_address_valid(address):
             self.respond(400, {"error": "Enter a public mainnet payout address for this coin."})
             return
-        if not isinstance(miner_password, str) or not re.fullmatch(r"[A-Za-z0-9_-]{16,64}", miner_password):
-            self.respond(400, {"error": "Use a separate miner password with 16–64 letters, numbers, hyphens or underscores."})
-            return
-        if compare_digest(miner_password.encode(), PASSWORD.encode()):
-            self.respond(400, {"error": "Use a miner password different from the Umbrel app password."})
-            return
         try:
-            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=SETTINGS, delete=False) as pending:
-                path = Path(pending.name)
-                try:
-                    json.dump({"address": address, "miner_password": miner_password}, pending)
-                    pending.close()
-                    os.replace(path, SOLO_CONFIG)
-                finally:
-                    path.unlink(missing_ok=True)
+            with setup_lock:
+                existing = read_solo_config()
+                mode = storage_mode(existing)
+                requested = payload.get("storage", mode)
+                if requested not in ("pruned", "full") or (CHAIN == "chc" and requested != "full"):
+                    self.respond(400, {"error": "Select a storage mode supported by this node."})
+                    return
+                if requested != mode and node_started(existing):
+                    self.respond(409, {"error": "Keep the storage mode of the existing chain data."})
+                    return
+                if payload.get("confirm_storage") is not True:
+                    self.respond(400, {"error": "Confirm the node storage mode."})
+                    return
+                miner_password = existing.get("miner_password", "x") if existing else "x"
+                config = {"address": address, "miner_password": miner_password, "storage": requested}
+                with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=SETTINGS, delete=False) as pending:
+                    path = Path(pending.name)
+                    try:
+                        json.dump(config, pending)
+                        pending.close()
+                        os.replace(path, SOLO_CONFIG)
+                    finally:
+                        path.unlink(missing_ok=True)
         except OSError:
             self.respond(503, {"error": "Unable to save SOLO setup."})
             return
@@ -315,13 +363,11 @@ if __name__ == "__main__":
     if role == "init":
         initialize()
     elif role == "node":
-        while not START.is_file():
+        config = read_solo_config()
+        while not node_started(config):
             time.sleep(2)
-        command = PROFILE["command"]
-        if CHAIN == "xmr" and SOLO_ENABLED:
-            command = [part for part in command if part not in {"--restricted-rpc", "--rpc-bind-port=18081"}]
-            command.extend(["--rpc-bind-port=18089", "--rpc-restricted-bind-ip=127.0.0.1",
-                            "--rpc-restricted-bind-port=18081"])
+            config = read_solo_config()
+        command = node_command(config)
         os.execvp(command[0], command)
     elif role == "dashboard":
         PASSWORD = os.environ["BCM_SETUP_PASSWORD"]

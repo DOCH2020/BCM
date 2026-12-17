@@ -26,24 +26,30 @@
     </div>
     <span id="solo-mode" class="pill selected" hidden>SOLO</span>
   </div>
+  <section id="solo-setup" class="panel first-run" aria-labelledby="solo-setup-title" hidden>
+    <h2 id="solo-setup-title">Set up your SOLO pool</h2>
+    <form id="solo-form" class="node-setup solo-form" autocomplete="off">
+      <label for="solo-app-password">Umbrel app password</label>
+      <input id="solo-app-password" type="password" required>
+      <label for="solo-address">Public payout address</label>
+      <input id="solo-address" type="text" maxlength="100" required spellcheck="false" autocapitalize="off">
+      <label for="solo-storage">Blockchain storage mode</label>
+      <select id="solo-storage" aria-describedby="solo-storage-hint">
+        <option value="pruned">Pruned node</option>
+        <option value="full">Full node</option>
+      </select>
+      <p id="solo-storage-hint" class="note"></p>
+      <label class="storage-confirm"><input id="solo-confirm-storage" type="checkbox" required> I accept this storage mode</label>
+      <button id="solo-save" type="submit">Save and open dashboard</button>
+      <button id="solo-cancel" type="button" hidden>Cancel</button>
+      <p id="solo-setup-result" class="note" role="status"></p>
+    </form>
+  </section>
   <div id="solo" hidden>
     <section class="panel lookup-panel">
       <div class="section-head"><h2>Miner dashboard</h2><span id="solo-ready" class="pill">—</span></div>
       <p class="solo-address-label muted">Public payout address</p>
       <output id="solo-current-address" class="solo-address">No payout address configured</output>
-      <details id="solo-setup">
-        <summary id="solo-setup-action">Configure mining</summary>
-        <form class="node-setup solo-form" autocomplete="off">
-          <label for="solo-address">Public payout address</label>
-          <input id="solo-address" type="text" maxlength="100" required spellcheck="false" autocapitalize="off">
-          <label for="solo-miner-password">Miner connection password</label>
-          <input id="solo-miner-password" type="password" minlength="16" maxlength="64" required>
-          <label for="solo-app-password">Umbrel app password</label>
-          <input id="solo-app-password" type="password" required>
-          <button>Save SOLO setup</button>
-          <p id="solo-setup-result" class="note" aria-live="polite"></p>
-        </form>
-      </details>
     </section>
     <div class="tiles overview-tiles metric-strip solo-strip">
       <div class="tile"><span class="eyebrow">Net hashrate</span><strong id="solo-network-rate">—</strong><small>Target-based estimate</small></div>
@@ -103,7 +109,7 @@
         <div><dt>Endpoint</dt><dd id="solo-endpoint">—</dd></div>
         <div><dt>Protocol</dt><dd id="solo-protocol">—</dd></div>
         <div><dt>Username</dt><dd id="solo-payout">—</dd></div>
-        <div><dt>Password</dt><dd>Miner connection password</dd></div>
+        <div><dt>Password</dt><dd id="solo-miner-credential">—</dd></div>
       </dl><p id="solo-loopback" class="note" hidden>This port is local to the Umbrel host. A LAN miner needs the app bound to Umbrel’s LAN address.</p></section>
       <section class="panel profitability-panel">
         <div class="section-head">
@@ -134,6 +140,7 @@
   <details id="node-details" class="panel node-details" open>
     <summary><strong>Node status</strong><span id="status" class="pill" aria-live="polite">Connecting…</span></summary>
     <div class="node-detail-body">
+  <button id="edit-payout" type="button" hidden>Edit payout address</button>
   <div class="tiles overview-tiles metric-strip node-strip">
     <div class="tile"><span class="eyebrow">Validated height</span><strong id="height">—</strong></div>
     <div class="tile"><span class="eyebrow" id="network-label">Known header height</span><strong id="network-height">—</strong></div>

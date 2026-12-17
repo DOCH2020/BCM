@@ -41,9 +41,11 @@ html[data-theme="light"][data-chain="chc"] {--coin-line: #3d8496; --coin-accent:
   font-family: ui-monospace, Consolas, monospace;
   font-size: .8rem;
 }
-#solo-setup {margin-top: .5rem;}
-#solo-setup summary {width: fit-content; color: var(--gold); cursor: pointer; font-size: .85rem;}
+.first-run {max-width: 38rem; margin: 0 auto 1.5rem;}
 .solo-form input {display: block; margin-bottom: .55rem;}
+.solo-form select {margin-bottom: .25rem;}
+.solo-form .storage-confirm {display: flex; align-items: center; gap: .55rem; margin: 1rem 0 .4rem;}
+.storage-confirm input {width: auto; margin: 0;}
 .node-detail-body > .node-strip {margin-top: .85rem;}
 
 .sniper-energy .solo-arena progress {

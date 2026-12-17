@@ -45,7 +45,7 @@ class Pool:
         info = parse_address(address)
         if network == "mainnet" and (info.kind != "pq" or info.scheme_id != SIG_SCHEME_ML_DSA_44):
             raise ValueError("Mainnet SOLO requires a public CHCQ ML-DSA-44 address")
-        if len(password) < 16 or not 1 <= difficulty <= 1_000_000:
+        if (password != "x" and len(password) < 16) or not 1 <= difficulty <= 1_000_000:
             raise ValueError("Invalid SOLO miner password or share difficulty")
         self.address = address
         self.password = password.encode()

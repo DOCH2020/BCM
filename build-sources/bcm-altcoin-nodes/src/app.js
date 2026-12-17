@@ -11,6 +11,8 @@ const theme = byId('theme');
 let nodeStatusInitialized = false;
 let estimateWork;
 let measuredRate;
+let setupState;
+let editingPayout = false;
 
 function setTheme(mode) {
   page.dataset.theme = mode;
@@ -71,7 +73,7 @@ function renderEstimate() {
 }
 
 function renderSolo(data, syncStatus, syncProgress) {
-  const enabled = Object.hasOwn(data, 'solo_configured');
+  const enabled = data.solo_configured === true && !editingPayout;
   byId('solo').hidden = !enabled;
   byId('solo-mode').hidden = !enabled;
   byId('solo-breadcrumb').hidden = !enabled;
@@ -90,7 +92,6 @@ function renderSolo(data, syncStatus, syncProgress) {
     : !data.solo_configured ? 'Setup required'
       : node?.synced ? 'Waiting for pool work' : 'Waiting for node sync');
   set('current-address', payout ?? 'No payout address configured');
-  set('setup-action', data.solo_configured ? 'Edit mining setup' : 'Configure mining');
   set('network-rate', displayRate(node?.network_hashrate));
   set('network-work', displayWork(networkWork));
   set('rate', displayRate(pool?.hashrate));
@@ -114,6 +115,7 @@ function renderSolo(data, syncStatus, syncProgress) {
   set('endpoint', host && port ? `stratum+tcp://${host}:${port}` : '—');
   byId('solo-loopback').hidden = minerHost !== '127.0.0.1';
   set('payout', payout ? `${payout}.worker` : 'Configure a payout address above');
+  set('miner-credential', data.miner_uses_default ? 'x' : 'Your previously configured miner password');
   estimateWork = networkWork;
   measuredRate = pool?.hashrate;
   renderEstimate();
@@ -155,6 +157,33 @@ function renderSolo(data, syncStatus, syncProgress) {
   ]), 3, 'No block candidates yet.');
 }
 
+function storageHint() {
+  const full = byId('solo-storage').value === 'full';
+  byId('solo-storage-hint').textContent = full
+    ? 'Full nodes retain the blockchain and need more space as it grows.'
+    : 'This node validates the chain and discards older block data to save disk space.';
+}
+
+function renderSetup(data) {
+  const soloEnabled = Object.hasOwn(data, 'solo_configured');
+  const showSetup = soloEnabled && (!data.solo_configured || editingPayout);
+  const storage = byId('solo-storage');
+  if (showSetup && !setupState && data.miner_address) {
+    byId('solo-address').value = data.miner_address;
+  }
+  if (showSetup && (!setupState || data.storage_locked)) {
+    storage.value = data.storage_mode;
+    storageHint();
+  }
+  setupState = data;
+  storage.disabled = data.storage_locked === true;
+  byId('solo-setup').hidden = !showSetup;
+  byId('node-details').hidden = showSetup;
+  byId('edit-payout').hidden = data.solo_configured !== true;
+  byId('solo-cancel').hidden = !editingPayout;
+  byId('solo-setup-title').textContent = editingPayout ? 'Edit payout address' : 'Set up your SOLO pool';
+}
+
 async function refresh() {
   try {
     const response = await fetch('/status');
@@ -168,7 +197,7 @@ async function refresh() {
     byId('ticker').textContent = data.ticker;
     byId('algorithm').textContent = data.algorithm;
     byId('pruning').textContent = data.pruning;
-    byId('storage-title').textContent = isChipcoin ? 'Full chain storage' : 'Pruned storage';
+    byId('storage-title').textContent = isChipcoin || data.storage_mode === 'full' ? 'Full chain storage' : 'Pruned storage';
     byId('peers').textContent = node.peers == null ? '—' : count.format(node.peers);
     byId('network-label').textContent = ['CHC', 'RVN'].includes(data.ticker) ? 'Known header height' : 'Known network height';
     byId('height').textContent = node.height == null ? '—' : count.format(node.height);
@@ -182,7 +211,7 @@ async function refresh() {
     else if (node.waiting_for_peers) message = 'Waiting for peers';
     else if (estimated != null) message = `Synchronizing · ${percent.format(estimated)} estimated`;
     else if (data.started) message = 'Waiting for node status';
-    byId('setup').hidden = data.started;
+    byId('setup').hidden = data.started || Object.hasOwn(data, 'solo_configured');
     byId('status').textContent = message;
     byId('sync-card').dataset.state = node.synced ? 'synced' : data.started ? 'running' : 'idle';
     byId('chain-id').textContent = ['main', 'mainnet'].includes(node.chain_id) ? 'Mainnet' : node.chain_id || '—';
@@ -200,6 +229,7 @@ async function refresh() {
         ? `${size.format(bytes / 2 ** 30)} GiB`
         : `${size.format(bytes / 2 ** 20)} MiB`;
     }
+    renderSetup(data);
     renderSolo(data, message, estimated);
   } catch {
     byId('status').textContent = 'Dashboard unavailable';
@@ -228,30 +258,49 @@ byId('setup').addEventListener('submit', async event => {
   }
 });
 
-byId('solo-setup').addEventListener('submit', async event => {
+byId('solo-form').addEventListener('submit', async event => {
   event.preventDefault();
-  const button = event.target.querySelector('button');
+  const button = byId('solo-save');
   const result = byId('solo-setup-result');
   button.disabled = true;
   try {
     const response = await fetch('/solo/setup', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({
-        address: byId('solo-address').value.trim(), miner_password: byId('solo-miner-password').value,
+        address: byId('solo-address').value.trim(),
         password: byId('solo-app-password').value,
+        storage: byId('solo-storage').value,
+        confirm_storage: byId('solo-confirm-storage').checked,
       }),
     });
     const config = await response.json();
     if (!response.ok) throw new Error(config.error);
-    byId('solo-miner-password').value = '';
-    byId('solo-app-password').value = '';
-    result.textContent = 'Saved. SOLO waits for an eligible synced node.';
+    event.target.reset();
+    editingPayout = false;
+    result.textContent = '';
     await refresh();
   } catch (error) {
     result.textContent = error.message || 'Could not save SOLO setup.';
   } finally {
     button.disabled = false;
   }
+});
+
+byId('solo-storage').addEventListener('change', () => {
+  byId('solo-confirm-storage').checked = false;
+  storageHint();
+});
+byId('edit-payout').addEventListener('click', async () => {
+  editingPayout = true;
+  byId('solo-address').value = setupState.miner_address;
+  await refresh();
+  byId('solo-address').focus();
+});
+byId('solo-cancel').addEventListener('click', async () => {
+  editingPayout = false;
+  byId('solo-form').reset();
+  byId('solo-setup-result').textContent = '';
+  await refresh();
 });
 
 byId('solo-estimate-rate').addEventListener('input', renderEstimate);

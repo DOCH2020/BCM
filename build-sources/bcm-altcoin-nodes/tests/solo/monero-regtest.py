@@ -1,7 +1,7 @@
-import asyncio,json,os,secrets,time
+import asyncio,json
 from monero_stratum import MoneroSolo, monerod
 address="47v4BWeUPFrM9YkYRYk2pkS9CubAPEc7BJjNjg4FvF66Y2oVrTAaBjDZhmFzAXgqCNRvBH2gupQ2gNag2FkP983ZMptvUWG"
-password=secrets.token_hex(16)
+password="x"
 class ObservedSolo(MoneroSolo):
     issued=None
     async def new_job(self):

@@ -23,7 +23,7 @@ index 0000000..6c71753
 +  if (!path) return undefined;
 +  const config = JSON.parse(fs.readFileSync(path, "utf8"));
 +  if (config.address !== address || typeof config.miner_password !== "string" ||
-+      !/^[A-Za-z0-9_-]{16,64}$/.test(config.miner_password)) throw new Error("invalid BCM miner setup");
++      !/^(?:x|[A-Za-z0-9_-]{16,64})$/.test(config.miner_password)) throw new Error("invalid BCM miner setup");
 +  const expected = Buffer.from(config.miner_password, "ascii");
 +  return (loginAddress, password) => {
 +    const supplied = Buffer.from(password, "utf8");

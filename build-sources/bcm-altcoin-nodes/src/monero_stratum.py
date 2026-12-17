@@ -32,8 +32,8 @@ def monerod(method, params):
 
 class MoneroSolo:
     def __init__(self, address, password, difficulty, *, regtest=False, history=None):
-        if not re.fullmatch(r"4[1-9A-HJ-NP-Za-km-z]{94}", address) or len(password) < 16:
-            raise ValueError("Use a primary Monero payout address and a separate miner password")
+        if not re.fullmatch(r"4[1-9A-HJ-NP-Za-km-z]{94}", address) or (password != "x" and len(password) < 16):
+            raise ValueError("Invalid Monero SOLO setup")
         self.address = address
         self.password = password.encode()
         self.difficulty = difficulty
