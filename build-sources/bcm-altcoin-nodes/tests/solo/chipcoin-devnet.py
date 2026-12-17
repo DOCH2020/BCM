@@ -111,7 +111,7 @@ try:
     assert stats["candidates"][-1][1:]==[digest.hex(),True]
     with urlopen("http://127.0.0.1:8113/",timeout=4) as response:
         html=response.read()
-    for label in (b"Miner dashboard",b"Block Smasher",b"Workers",b"Recent share history",b"Work per accepted share",
+    for label in (b"Miner dashboard",b"Block Smasher",b"Workers",b"Recent Share History",b"Work per accepted share",
                   b"Connect your miner",b"Block estimate",b"Candidates and blocks"):
         assert label in html
     print("CHC Devnet accepted a Stratum block and the dashboard reported real mining telemetry")

@@ -25,10 +25,43 @@ html[data-theme="light"][data-chain="chc"] {--coin-line: #3d8496; --coin-accent:
 .node-setup label {display: block; margin-bottom: .3rem; font-size: 13px;}
 .node-setup input {width: min(100%, 18rem); margin-right: .35rem;}
 .node-setup button {margin-top: .35rem;}
+[hidden] {display: none !important;}
 
-#solo-share-chart {margin: .75rem 0 1rem;}
-#solo-share-chart figcaption {margin: 0 0 .4rem; color: var(--muted); font-size: 13px;}
-.share-bars {display: flex; gap: .25rem; height: 4rem;}
+.solo-strip.overview-tiles {grid-template-columns: repeat(9, minmax(0, 1fr));}
+.solo-strip .tile .eyebrow {text-transform: uppercase;}
+.solo-strip .tile strong {font-variant-numeric: tabular-nums;}
+.solo-address-label {margin: .25rem 0;}
+.solo-address {
+  display: block;
+  padding: .45rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: .8rem;
+}
+#solo-setup {margin-top: .5rem;}
+#solo-setup summary {width: fit-content; color: var(--gold); cursor: pointer; font-size: .85rem;}
+.solo-form input {display: block; margin-bottom: .55rem;}
+.node-detail-body > .node-strip {margin-top: .85rem;}
+
+.sniper-energy .solo-arena progress {
+  position: absolute;
+  inset: 61px 0 auto;
+  height: 5px;
+  background: transparent;
+}
+.solo-arena progress::-webkit-progress-bar {background: transparent;}
+.solo-arena progress::-webkit-progress-value {background: var(--gold);}
+.solo-round {display: grid; grid-template-columns: auto minmax(3rem, 1fr) auto auto; align-items: center; gap: .75rem;}
+.solo-round progress {height: 5px;}
+.solo-round #solo-round-status {color: var(--muted);}
+
+#solo-share-chart {margin: 0;}
+#solo-share-chart figcaption {margin: 0 0 .4rem; font-weight: 650;}
+.solo-chart-body {display: grid; min-height: 12rem; padding: .8rem; align-content: center; background: var(--bg);}
+.share-bars {display: flex; gap: .25rem; height: 8rem;}
 .share-bars progress {
   flex: 1 1 0;
   min-width: 0;
@@ -39,7 +72,15 @@ html[data-theme="light"][data-chain="chc"] {--coin-line: #3d8496; --coin-accent:
   direction: rtl;
   accent-color: var(--gold);
 }
+#solo .rows dd {text-align: right; margin: 0; overflow-wrap: anywhere;}
+#solo .workers {padding: 0; list-style: none;}
 
+@media (max-width: 1080px) {
+  .solo-strip.overview-tiles {grid-template-columns: repeat(5, minmax(0, 1fr));}
+}
 @media (max-width: 700px) {
   .node-strip.overview-tiles {grid-template-columns: repeat(2, minmax(0, 1fr));}
+  .solo-strip.overview-tiles {grid-template-columns: repeat(3, minmax(0, 1fr));}
+  .solo-round {grid-template-columns: 1fr auto; gap: .4rem .75rem;}
+  .solo-round progress {grid-row: 2; grid-column: 1 / -1;}
 }

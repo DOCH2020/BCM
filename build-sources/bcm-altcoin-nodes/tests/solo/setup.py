@@ -63,5 +63,6 @@ assert stat.S_IMODE(config.stat().st_mode) == 0o600
 assert json.loads(config.read_text()) == {"address": address, "miner_password": miner_password}
 response = status()
 assert json.loads(response)["solo_configured"] is True
+assert json.loads(response)["miner_address"] == address
 assert app_password.encode() not in response and miner_password.encode() not in response
 print(f"{CHAIN.upper()} setup verified same-origin and password checks, private file permissions and redacted status")

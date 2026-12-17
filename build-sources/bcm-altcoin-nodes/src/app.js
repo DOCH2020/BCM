@@ -8,6 +8,9 @@ const compact = new Intl.NumberFormat(undefined, {notation: 'compact', maximumFr
 const phases = {headers: 'Downloading headers', blocks: 'Validating blocks'};
 const page = document.documentElement;
 const theme = byId('theme');
+let nodeStatusInitialized = false;
+let estimateWork;
+let measuredRate;
 
 function setTheme(mode) {
   page.dataset.theme = mode;
@@ -52,37 +55,90 @@ function replaceRows(id, rows, columns, empty) {
   byId(id).replaceChildren(...lines);
 }
 
-function renderSolo(pool, ticker, minerHost) {
-  byId('solo').hidden = !pool;
-  if (!pool) return;
+const displayCount = value => value == null ? '—' : count.format(value);
+const displayWork = value => value == null ? '—' : compact.format(value);
+const displayRate = value => value == null ? '—' : `${compact.format(value)} H/s`;
+
+function renderEstimate() {
+  const rateInput = byId('solo-estimate-rate');
+  const rate = rateInput.value === '' ? measuredRate : rateInput.valueAsNumber * Number(byId('solo-estimate-unit').value);
+  const seconds = estimateWork / rate;
+  const available = Number.isFinite(seconds) && seconds > 0;
+  byId('solo-estimate-work').textContent = displayWork(estimateWork);
+  byId('solo-estimate-used').textContent = Number.isFinite(rate) && rate > 0 ? displayRate(rate) : '—';
+  byId('solo-estimate').textContent = available ? `${compact.format(seconds / 3600)} hr` : '—';
+  byId('solo-estimate-chance').textContent = available ? percent.format(-Math.expm1(-86400 / seconds)) : '—';
+}
+
+function renderSolo(data, syncStatus, syncProgress) {
+  const enabled = Object.hasOwn(data, 'solo_configured');
+  byId('solo').hidden = !enabled;
+  byId('solo-mode').hidden = !enabled;
+  byId('solo-breadcrumb').hidden = !enabled;
+  if (!enabled) return;
+  const {solo: pool, ticker, miner_host: minerHost, node} = data;
+  const workers = pool?.workers ?? [];
+  const shares = pool?.shares ?? [];
+  const candidates = pool?.candidates ?? [];
+  const networkWork = pool?.network_work ?? node?.network_work;
+  const bestShare = pool?.best_share;
+  const ratio = networkWork && bestShare != null ? bestShare / networkWork : null;
+  const payout = data.miner_address ?? pool?.payout;
   const set = (id, value) => { byId(`solo-${id}`).textContent = value; };
-  set('ready', pool.ready ? 'SOLO · Ready' : 'SOLO · Waiting for work');
-  set('rate', pool.hashrate > 0 ? `${compact.format(pool.hashrate)} H/s` : '—');
-  set('accepted', count.format(pool.accepted));
-  set('rejected', count.format(pool.rejected));
-  set('count', count.format(pool.workers.length));
-  set('best', pool.best_share == null ? '—' : compact.format(pool.best_share));
-  set('work', pool.network_work == null ? '—' : compact.format(pool.network_work));
-  byId('solo-effort').value = pool.network_work ? Math.min(1, (pool.best_share || 0) / pool.network_work) : 0;
-  set('protocol', pool.protocol);
-  set('endpoint', `stratum+tcp://${minerHost}:${pool.port}`);
+  set('breadcrumb', `${ticker} SOLO`);
+  set('ready', pool?.ready ? 'SOLO · Ready'
+    : !data.solo_configured ? 'Setup required'
+      : node?.synced ? 'Waiting for pool work' : 'Waiting for node sync');
+  set('current-address', payout ?? 'No payout address configured');
+  set('setup-action', data.solo_configured ? 'Edit mining setup' : 'Configure mining');
+  set('network-rate', displayRate(node?.network_hashrate));
+  set('network-work', displayWork(networkWork));
+  set('rate', displayRate(pool?.hashrate));
+  set('accepted', displayCount(pool?.accepted));
+  set('rejected', displayCount(pool?.rejected));
+  set('count', displayCount(pool?.workers.length));
+  set('overview-best', displayWork(bestShare));
+  set('found', displayCount(pool && candidates.filter(([, , active]) => active === true).length));
+  set('relative', ratio == null ? '—' : percent.format(ratio));
+  set('smasher-title', `${ticker} · Block Smasher`);
+  set('best', displayWork(bestShare));
+  set('work', displayWork(networkWork));
+  byId('solo-effort').value = Math.min(1, ratio ?? 0);
+  set('round-height', displayCount(node?.synced && node.height != null ? node.height + 1 : null));
+  set('round-status', syncStatus);
+  set('round-work', displayWork(networkWork));
+  byId('solo-round-progress').value = syncProgress ?? 0;
+  set('protocol', data.miner_protocol ?? pool?.protocol ?? '—');
+  const port = data.miner_port ?? pool?.port;
+  const host = minerHost?.includes(':') && !minerHost.startsWith('[') ? `[${minerHost}]` : minerHost;
+  set('endpoint', host && port ? `stratum+tcp://${host}:${port}` : '—');
   byId('solo-loopback').hidden = minerHost !== '127.0.0.1';
-  set('payout', `${pool.payout}.worker`);
-  const mean = pool.network_work / pool.hashrate;
-  set('estimate', Number.isFinite(mean) && mean > 0 ? `${compact.format(mean / 3600)} hr` : '—');
-  byId('solo-no-workers').hidden = pool.workers.length > 0;
-  byId('solo-workers').replaceChildren(...pool.workers.map(worker => {
+  set('payout', payout ? `${payout}.worker` : 'Configure a payout address above');
+  estimateWork = networkWork;
+  measuredRate = pool?.hashrate;
+  renderEstimate();
+  set('workers-title', pool ? `Workers (${count.format(workers.length)})` : 'Workers');
+  byId('solo-no-workers').hidden = workers.length > 0;
+  byId('solo-workers').hidden = workers.length === 0;
+  byId('solo-workers').replaceChildren(...workers.map(worker => {
     const item = document.createElement('li');
+    item.className = 'worker';
     item.textContent = worker;
     return item;
   }));
-  replaceRows('solo-shares', pool.shares.map(([at, worker, accepted, work]) => [
-    new Date(at * 1000).toLocaleTimeString(), worker, accepted ? 'Accepted' : 'Rejected',
-    accepted ? compact.format(work) : '—',
+  byId('history-events').textContent = displayCount(pool && shares.length);
+  byId('history-accepted').textContent = displayCount(pool?.accepted);
+  byId('history-rejected').textContent = displayCount(pool?.rejected);
+  byId('history-best').textContent = displayWork(bestShare);
+  byId('history-workers').textContent = displayCount(pool && new Set(shares.map(([, worker]) => worker)).size);
+  replaceRows('solo-shares', shares.map(([at, worker, accepted, work]) => [
+    new Date(at * 1000).toLocaleTimeString(), worker, accepted ? compact.format(work) : '—',
+    accepted ? 'Accepted' : 'Rejected',
   ]), 4, 'Share history will appear when miners submit work.');
-  const workSamples = pool.shares.filter(([, , accepted, work]) => accepted && work > 0).slice(0, 24).reverse();
+  const workSamples = shares.filter(([, , accepted, work]) => accepted && work > 0).slice(0, 24).reverse();
   const bars = byId('solo-share-bars');
-  byId('solo-share-chart').hidden = workSamples.length === 0;
+  bars.hidden = workSamples.length === 0;
+  byId('solo-no-chart').hidden = !bars.hidden;
   const strongest = Math.max(1, ...workSamples.map(([, , , work]) => work));
   bars.setAttribute('aria-label', `${workSamples.length} recent accepted shares. Highest work ${compact.format(strongest)}.`);
   bars.replaceChildren(...workSamples.map(([at, worker, , work]) => {
@@ -93,7 +149,7 @@ function renderSolo(pool, ticker, minerHost) {
     bar.setAttribute('aria-hidden', 'true');
     return bar;
   }));
-  replaceRows('solo-candidates', pool.candidates.map(([height, hash, active]) => [
+  replaceRows('solo-candidates', candidates.map(([height, hash, active]) => [
     count.format(height), hash, active === true ? (ticker === 'RVN' ? 'Accepted by node' : 'Active chain')
       : active === false ? 'Off active chain' : 'Awaiting verification',
   ]), 3, 'No block candidates yet.');
@@ -133,17 +189,22 @@ async function refresh() {
     const phase = phases[node.phase] || (estimated != null ? 'Validating blocks' : '—');
     byId('phase').textContent = node.synced ? 'Caught up' : node.waiting_for_peers ? 'Waiting for peers' : phase;
     byId('database').hidden = !isChipcoin;
-    byId('solo-setup').hidden = !Object.hasOwn(data, 'solo_configured');
+    if (!nodeStatusInitialized) {
+      byId('node-details').open = !data.started || !Object.hasOwn(data, 'solo_configured');
+      byId('solo-estimate-unit').value = isChipcoin ? '1000000000000' : '1';
+      nodeStatusInitialized = true;
+    }
     if (isChipcoin) {
       const bytes = data.database_bytes;
       byId('database-size').textContent = bytes >= 2 ** 30
         ? `${size.format(bytes / 2 ** 30)} GiB`
         : `${size.format(bytes / 2 ** 20)} MiB`;
     }
-    renderSolo(data.solo, data.ticker, data.miner_host);
+    renderSolo(data, message, estimated);
   } catch {
     byId('status').textContent = 'Dashboard unavailable';
-    byId('solo').hidden = true;
+    byId('solo-round-status').textContent = 'Dashboard unavailable';
+    byId('solo-ready').textContent = 'Dashboard unavailable';
   }
 }
 
@@ -192,6 +253,9 @@ byId('solo-setup').addEventListener('submit', async event => {
     button.disabled = false;
   }
 });
+
+byId('solo-estimate-rate').addEventListener('input', renderEstimate);
+byId('solo-estimate-unit').addEventListener('change', renderEstimate);
 
 async function poll() {
   await refresh();

@@ -25,6 +25,7 @@ ASSETS = Path(__file__).parent
 PROFILES = {
     "xmr": {
         "name": "Monero", "algorithm": "RandomX CPU mining",
+        "miner_port": 3395, "miner_protocol": "XMRig Stratum · RandomX",
         "pruning": "Monero stores a pruned copy of the blockchain. Allow at least 150 GiB for chain data and growth.",
         "port": 8111, "rpc_port": 18081, "method": "get_info",
         "command": [
@@ -37,6 +38,7 @@ PROFILES = {
     },
     "rvn": {
         "name": "Ravencoin", "algorithm": "KAWPOW GPU mining",
+        "miner_port": 3394, "miner_protocol": "KawPoW Stratum · RVN",
         "pruning": "Ravencoin keeps a 10 GiB block-file target. Allow additional space for chainstate and initial validation.",
         "port": 8112, "rpc_port": 8766, "method": "getblockchaininfo",
         "command": [
@@ -48,6 +50,7 @@ PROFILES = {
     },
     "chc": {
         "name": "Chipcoin", "algorithm": "CHC · Mainnet",
+        "miner_port": 3393, "miner_protocol": "Chipcoin Stratum V1 · SHA-256d",
         "pruning": "Full validation from genesis. The chain database grows as the network adds blocks.",
         "port": 8113, "rpc_port": 8080,
         "command": [sys.executable, str(ASSETS / "chipcoin_node.py")],
@@ -95,14 +98,26 @@ def poll_node():
         height = result["height"]
         peers = result["operational_peer_count"]
         sync = result["sync"]
-        target = max(height, sync["remote_height"] or 0, sync["best_header_height"] or 0)
-        synced = peers > 0 and sync["phase"] == "synced" and height == target
-        network_height = target if synced or target > height else None
+        target = max(height or 0, sync["remote_height"] or 0, sync["best_header_height"] or 0)
+        synced = height is not None and peers > 0 and sync["phase"] == "synced" and height == target
+        network_height = target if synced or target > (height or 0) else None
+        mining = {}
+        if synced and SOLO_ENABLED:
+            from chipcoin.config import get_network_config
+            from chipcoin.consensus.params import target_block_time_seconds_for_height
+            from chipcoin.consensus.pow import bits_to_target
+
+            next_height = height + 1
+            next_target = bits_to_target(result["expected_next_bits"])
+            expected_work = (1 << 256) // (next_target + 1)
+            spacing = target_block_time_seconds_for_height(next_height, get_network_config("mainnet").params)
+            mining = {"network_work": expected_work, "network_hashrate": expected_work / spacing}
         return {
             "height": height, "network_height": network_height, "peers": peers,
-            "progress": height / network_height if network_height else None,
+            "progress": height / network_height if height is not None and network_height else None,
             "synced": synced, "waiting_for_peers": peers == 0,
             "phase": sync["mode"], "chain_id": result["chain_id"],
+            **mining,
         }
     headers = {"Content-Type": "application/json"}
     if CHAIN == "rvn":
@@ -188,6 +203,16 @@ class Handler(BaseHTTPRequestHandler):
             if SOLO_ENABLED:
                 status["solo_configured"] = SOLO_CONFIG.is_file()
                 status["miner_host"] = os.environ.get("BCM_MINER_HOST_IP", "127.0.0.1")
+                status["miner_port"] = PROFILE["miner_port"]
+                status["miner_protocol"] = PROFILE["miner_protocol"]
+                if status["solo_configured"]:
+                    try:
+                        with SOLO_CONFIG.open("rb") as data:
+                            address = json.loads(data.read(1024))["address"]
+                        if isinstance(address, str) and len(address) <= 100:
+                            status["miner_address"] = address
+                    except (OSError, ValueError, TypeError, KeyError):
+                        pass
                 try:
                     with (SETTINGS / "solo-status.json").open("rb") as data:
                         mining = json.loads(data.read(65_536))
