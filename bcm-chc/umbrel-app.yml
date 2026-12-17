@@ -3,12 +3,12 @@
   "id": "bcm-chc",
   "name": "BCM Chipcoin Node (Development)",
   "category": "Finance",
-  "version": "0.1.0-dev.3",
-  "tagline": "Your own Chipcoin mainnet node",
-  "description": "Chipcoin Core for Linux AMD64 with full validation from genesis, persistent chain storage, and a BCM sync dashboard. Mainnet disk use grows with the chain.",
+  "version": "0.1.0-dev.4",
+  "tagline": "Your Chipcoin node and SOLO mining dashboard",
+  "description": "Chipcoin Core for Linux AMD64 with full validation from genesis, persistent chain storage, and a BCM sync dashboard. Mainnet disk use grows with the chain. Adds opt-in SOLO mining for a Chipcoin-compatible SHA-256d miner using a public payout address from your existing wallet. Linux AMD64 development release.",
   "developer": "Bluefields Cryptocurrency Mining",
   "website": "https://github.com/DOCH2020/BCM",
-  "repo": "https://github.com/DOCH2020/BCM/tree/17aea62523015542f3c64f33d6cbbc059aba7a51/build-sources/bcm-altcoin-nodes/bcm-chc",
+  "repo": "https://github.com/DOCH2020/BCM/tree/e3b533ac5ec7c5ade0c97031fdff8349292cc04a/build-sources/bcm-altcoin-nodes",
   "support": "https://github.com/DOCH2020/BCM/issues",
   "port": 8113,
   "gallery": [],
@@ -25,5 +25,5 @@
   ],
   "submitter": "DOCH2020",
   "icon": "https://raw.githubusercontent.com/DOCH2020/BCM/main/bcm-chc-icon.png",
-  "releaseNotes": "Adds the shared BCM dashboard, coin-specific colors and crystal artwork, plus live sync, peer, and storage metrics. Existing node data and setup paths are preserved."
+  "releaseNotes": "Adds BCM SOLO setup, workers, live shares, Block Smasher and block candidates. Existing node data is preserved. Stratum TCP 3393 binds to Umbrel loopback by default. LAN miners require an explicit private host IP. Mainnet payouts and the native Umbrel lifecycle are pending verification."
 }

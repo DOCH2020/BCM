@@ -20,9 +20,11 @@
         }
       },
       "environment": {
-        "BCM_SETUP_PASSWORD": "${APP_PASSWORD:?Umbrel app password is required}"
+        "BCM_SETUP_PASSWORD": "${APP_PASSWORD:?Umbrel app password is required}",
+        "BCM_SOLO_ENABLED": "1",
+        "BCM_MINER_HOST_IP": "${BCM_MINER_HOST_IP:-127.0.0.1}"
       },
-      "image": "ghcr.io/doch2020/bcm-xmr:0.1.0-dev.2@sha256:a9a5b5897a19b1569d42b1395fe0ed515666c9ac36aa982c205726b1e7a0c1bc",
+      "image": "ghcr.io/doch2020/bcm-xmr:0.1.0-dev.3@sha256:d0eda3f5307a6fb21d31a0d71936cb1ee28dd8e2494f29352ead1b2d16d94387",
       "init": true,
       "logging": {
         "driver": "json-file",
@@ -62,7 +64,7 @@
           "required": true
         }
       },
-      "image": "ghcr.io/doch2020/bcm-xmr:0.1.0-dev.2@sha256:a9a5b5897a19b1569d42b1395fe0ed515666c9ac36aa982c205726b1e7a0c1bc",
+      "image": "ghcr.io/doch2020/bcm-xmr:0.1.0-dev.3@sha256:d0eda3f5307a6fb21d31a0d71936cb1ee28dd8e2494f29352ead1b2d16d94387",
       "init": true,
       "logging": {
         "driver": "json-file",
@@ -86,7 +88,13 @@
       "volumes": [
         "${APP_DATA_DIR}/data/chain:/node",
         "${APP_DATA_DIR}/data/settings:/settings:ro"
-      ]
+      ],
+      "ports": [
+        "${BCM_MINER_HOST_IP:-127.0.0.1}:3395:3395/tcp"
+      ],
+      "environment": {
+        "BCM_SOLO_ENABLED": "1"
+      }
     },
     "storage_init": {
       "cap_add": [
@@ -100,7 +108,7 @@
       "command": [
         "init"
       ],
-      "image": "ghcr.io/doch2020/bcm-xmr:0.1.0-dev.2@sha256:a9a5b5897a19b1569d42b1395fe0ed515666c9ac36aa982c205726b1e7a0c1bc",
+      "image": "ghcr.io/doch2020/bcm-xmr:0.1.0-dev.3@sha256:d0eda3f5307a6fb21d31a0d71936cb1ee28dd8e2494f29352ead1b2d16d94387",
       "init": true,
       "logging": {
         "driver": "json-file",
@@ -123,6 +131,47 @@
       "user": "0:0",
       "volumes": [
         "${APP_DATA_DIR}/data/chain:/node",
+        "${APP_DATA_DIR}/data/settings:/settings"
+      ]
+    },
+    "solo": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": [],
+      "cpus": 1,
+      "depends_on": {
+        "node": {
+          "condition": "service_started",
+          "required": true
+        }
+      },
+      "entrypoint": [
+        "python3",
+        "/opt/bcm/solo_runner.py"
+      ],
+      "image": "ghcr.io/doch2020/bcm-xmr:0.1.0-dev.3@sha256:d0eda3f5307a6fb21d31a0d71936cb1ee28dd8e2494f29352ead1b2d16d94387",
+      "init": true,
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-file": "2",
+          "max-size": "5m"
+        }
+      },
+      "mem_limit": "256m",
+      "network_mode": "service:node",
+      "platform": "linux/amd64",
+      "read_only": true,
+      "restart": "on-failure:3",
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "tmpfs": [
+        "/tmp:rw,size=64m,mode=1777"
+      ],
+      "user": "1000:1000",
+      "volumes": [
         "${APP_DATA_DIR}/data/settings:/settings"
       ]
     }

@@ -3,12 +3,12 @@
   "id": "bcm-rvn",
   "name": "BCM Ravencoin Node (Development)",
   "category": "Finance",
-  "version": "0.1.0-dev.2",
-  "tagline": "Your own pruned Ravencoin node",
-  "description": "Pruned Ravencoin Core daemon and BCM sync dashboard. The 10 GiB block-file target leaves chainstate and initial validation storage separate. Linux AMD64 development package.",
+  "version": "0.1.0-dev.3",
+  "tagline": "Your Ravencoin node and SOLO mining dashboard",
+  "description": "Pruned Ravencoin Core daemon and BCM sync dashboard. The 10 GiB block-file target leaves chainstate and initial validation storage separate. Linux AMD64 development package. Adds opt-in SOLO mining for a KAWPOW GPU miner using a public payout address from your existing wallet. Linux AMD64 development release.",
   "developer": "Bluefields Cryptocurrency Mining",
   "website": "https://github.com/DOCH2020/BCM",
-  "repo": "https://github.com/DOCH2020/BCM/tree/17aea62523015542f3c64f33d6cbbc059aba7a51/build-sources/bcm-altcoin-nodes/bcm-rvn",
+  "repo": "https://github.com/DOCH2020/BCM/tree/e3b533ac5ec7c5ade0c97031fdff8349292cc04a/build-sources/bcm-altcoin-nodes",
   "support": "https://github.com/DOCH2020/BCM/issues",
   "port": 8112,
   "icon": "https://raw.githubusercontent.com/DOCH2020/BCM/main/build-sources/bcm-altcoin-nodes/artwork/bcm-rvn-crystal.png",
@@ -25,5 +25,5 @@
     "data/chain/*"
   ],
   "submitter": "DOCH2020",
-  "releaseNotes": "Adds the shared BCM dashboard, coin-specific colors and crystal artwork, plus live sync, peer, and storage metrics. Existing node data and setup paths are preserved."
+  "releaseNotes": "Adds BCM SOLO setup, workers, live shares, Block Smasher and block candidates. Existing node data is preserved. Stratum TCP 3394 binds to Umbrel loopback by default. LAN miners require an explicit private host IP. Mainnet payouts and the native Umbrel lifecycle are pending verification."
 }
