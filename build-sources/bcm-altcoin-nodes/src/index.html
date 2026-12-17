@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BCM Node</title>
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <img src="/coin.png" width="78" height="78" alt="">
+    <div><h1 id="name">BCM Node</h1><p id="algorithm"></p></div>
+  </header>
+  <section>
+    <h2>Node status</h2>
+    <p id="status" aria-live="polite">Connecting…</p>
+    <progress id="progress" max="1" value="0" aria-label="Estimated sync progress"></progress>
+    <dl>
+      <div><dt>Validated height</dt><dd id="height">—</dd></div>
+      <div><dt id="network-label">Known network height</dt><dd id="network-height">—</dd></div>
+      <div><dt>Free storage</dt><dd id="free">—</dd></div>
+    </dl>
+  </section>
+  <section>
+    <h2>Pruned storage</h2>
+    <p id="pruning"></p>
+    <form id="setup" hidden>
+      <label for="password">Umbrel app password</label>
+      <input id="password" type="password" autocomplete="off" required>
+      <button>Start node sync</button>
+      <p id="result" aria-live="polite"></p>
+    </form>
+  </section>
+</main>
+</body>
+</html>

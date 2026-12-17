@@ -1,0 +1,75 @@
+name: Publish BCM Monero and Ravencoin candidates
+
+on:
+  push:
+    branches: [release/altcoin-nodes]
+    paths:
+      - .github/workflows/publish-altcoin-nodes.yml
+      - build-sources/bcm-altcoin-nodes/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-altcoin-nodes-dev-1
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'DOCH2020/BCM' && github.ref == 'refs/heads/release/altcoin-nodes'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ticker: xmr
+            target: monero
+            daemon: monerod
+          - ticker: rvn
+            target: ravencoin
+            daemon: ravend
+    env:
+      IMAGE: ghcr.io/doch2020/bcm-${{ matrix.ticker }}:0.1.0-dev.1
+      TICKER: ${{ matrix.ticker }}
+      TARGET: ${{ matrix.target }}
+      DAEMON: ${{ matrix.daemon }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Build and verify Linux AMD64 image
+        working-directory: build-sources/bcm-altcoin-nodes
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 --target "$TARGET" --tag "$IMAGE" \
+            --label org.opencontainers.image.source=https://github.com/DOCH2020/BCM \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.version=${IMAGE##*:}" .
+          docker run --rm --network none --entrypoint "$DAEMON" "$IMAGE" --version
+          expected=$(sha256sum "artwork/bcm-$TICKER-crystal.png" | cut -d ' ' -f 1)
+          packaged=$(docker run --rm --network none --entrypoint sha256sum "$IMAGE" /opt/bcm/coin.png | cut -d ' ' -f 1)
+          test "$expected" = "$packaged"
+
+      - name: Publish a new immutable candidate tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          if result=$(docker buildx imagetools inspect "$IMAGE" 2>&1); then
+            echo "Candidate already exists. Choose a new version for another build." >&2
+            exit 1
+          elif [[ "$result" != *'not found'* && "$result" != *'manifest unknown'* ]]; then
+            printf '%s\n' "$result" >&2
+            exit 1
+          fi
+          docker push "$IMAGE"
+          digest=$(docker buildx imagetools inspect "$IMAGE" --format '{{.Manifest.Digest}}')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf 'Published `%s@%s`.\n' "$IMAGE" "$digest" >> "$GITHUB_STEP_SUMMARY"

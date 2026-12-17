@@ -1,0 +1,27 @@
+{
+  "manifestVersion": 2,
+  "id": "bcm-rvn",
+  "name": "BCM Ravencoin Node (Development)",
+  "category": "Finance",
+  "version": "0.1.0-dev",
+  "tagline": "Your own pruned Ravencoin node",
+  "description": "Pruned Ravencoin Core daemon and BCM sync dashboard. The 10 GiB block-file target leaves chainstate and initial validation storage separate. Linux AMD64 development package.",
+  "developer": "Bluefields Cryptocurrency Mining",
+  "website": "https://github.com/DOCH2020/BCM",
+  "repo": "https://github.com/DOCH2020/BCM",
+  "support": "https://github.com/DOCH2020/BCM/issues",
+  "port": 8112,
+  "icon": "https://raw.githubusercontent.com/DOCH2020/BCM/main/build-sources/bcm-altcoin-nodes/artwork/bcm-rvn-crystal.png",
+  "gallery": [],
+  "dependencies": [],
+  "path": "",
+  "defaultUsername": "",
+  "defaultPassword": "",
+  "deterministicPassword": true,
+  "storage": {
+    "dataRoot": "data"
+  },
+  "backupIgnore": [
+    "data/chain/*"
+  ]
+}
