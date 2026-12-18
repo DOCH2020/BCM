@@ -3,12 +3,12 @@
   "id": "bcm-rvn",
   "name": "BCM Ravencoin Node (Development)",
   "category": "Finance",
-  "version": "0.1.0-dev.5",
+  "version": "0.1.0-dev.6",
   "tagline": "Your Ravencoin node and SOLO mining dashboard",
   "description": "Pruned Ravencoin Core daemon and BCM sync dashboard. The 10 GiB block-file target leaves chainstate and initial validation storage separate. Linux AMD64 development package. Adds opt-in SOLO mining for a KAWPOW GPU miner using a public payout address from your existing wallet. Linux AMD64 development release.",
   "developer": "Bluefields Cryptocurrency Mining",
   "website": "https://github.com/DOCH2020/BCM",
-  "repo": "https://github.com/DOCH2020/BCM/tree/4d63c0281d045918089e491cd888c0d9eadf50a3/build-sources/bcm-altcoin-nodes",
+  "repo": "https://github.com/DOCH2020/BCM/tree/3fe4bb8e32c1672ee966770c28ae77460be1b7ab/build-sources/bcm-altcoin-nodes",
   "support": "https://github.com/DOCH2020/BCM/issues",
   "port": 8112,
   "icon": "https://raw.githubusercontent.com/DOCH2020/BCM/main/build-sources/bcm-altcoin-nodes/artwork/bcm-rvn-crystal.png",
@@ -25,5 +25,5 @@
     "data/chain/*"
   ],
   "submitter": "DOCH2020",
-  "releaseNotes": "Adds the BCM Node status layout with a prominent verification percentage and a row for validated height, known network height, peers, and free storage. Preserves coin colors, chain data, and mining setup."
+  "releaseNotes": "Enables Stratum TCP 3394 on Umbrel's detected private IPv4 LAN and limits connections to that subnet. The dashboard displays the LAN endpoint. Preserves local RPC, chain data, and mining setup."
 }

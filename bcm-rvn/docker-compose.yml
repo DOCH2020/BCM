@@ -24,7 +24,7 @@
         "BCM_SOLO_ENABLED": "1",
         "BCM_MINER_HOST_IP": "${BCM_MINER_HOST_IP:-127.0.0.1}"
       },
-      "image": "ghcr.io/doch2020/bcm-rvn:0.1.0-dev.5@sha256:5ab18e12833e9255278f564b591cc51684cb896d74cceffe2baaa841c132199e",
+      "image": "ghcr.io/doch2020/bcm-rvn:0.1.0-dev.6@sha256:c4fc3e17a2fbdcf56caadfa3297baea567cd48fed0ddd96111ae6f5cdcc9a78a",
       "init": true,
       "logging": {
         "driver": "json-file",
@@ -47,7 +47,8 @@
       "user": "1000:1000",
       "volumes": [
         "${APP_DATA_DIR}/data/chain:/node:ro",
-        "${APP_DATA_DIR}/data/settings:/settings"
+        "${APP_DATA_DIR}/data/settings:/settings",
+        "${APP_DATA_DIR}/data/lan:/relay:ro"
       ]
     },
     "node": {
@@ -64,7 +65,7 @@
           "required": true
         }
       },
-      "image": "ghcr.io/doch2020/bcm-rvn:0.1.0-dev.5@sha256:5ab18e12833e9255278f564b591cc51684cb896d74cceffe2baaa841c132199e",
+      "image": "ghcr.io/doch2020/bcm-rvn:0.1.0-dev.6@sha256:c4fc3e17a2fbdcf56caadfa3297baea567cd48fed0ddd96111ae6f5cdcc9a78a",
       "init": true,
       "logging": {
         "driver": "json-file",
@@ -105,7 +106,7 @@
       "command": [
         "init"
       ],
-      "image": "ghcr.io/doch2020/bcm-rvn:0.1.0-dev.5@sha256:5ab18e12833e9255278f564b591cc51684cb896d74cceffe2baaa841c132199e",
+      "image": "ghcr.io/doch2020/bcm-rvn:0.1.0-dev.6@sha256:c4fc3e17a2fbdcf56caadfa3297baea567cd48fed0ddd96111ae6f5cdcc9a78a",
       "init": true,
       "logging": {
         "driver": "json-file",
@@ -128,7 +129,8 @@
       "user": "0:0",
       "volumes": [
         "${APP_DATA_DIR}/data/chain:/node",
-        "${APP_DATA_DIR}/data/settings:/settings"
+        "${APP_DATA_DIR}/data/settings:/settings",
+        "${APP_DATA_DIR}/data/lan:/relay"
       ]
     },
     "solo": {
@@ -166,6 +168,48 @@
       "volumes": [
         "${APP_DATA_DIR}/data/chain:/node:ro",
         "${APP_DATA_DIR}/data/settings:/settings"
+      ]
+    },
+    "lan": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": [],
+      "cpus": 0.25,
+      "depends_on": {
+        "solo": {
+          "required": true,
+          "condition": "service_started"
+        }
+      },
+      "entrypoint": [
+        "python3",
+        "/opt/bcm/miner_lan.py"
+      ],
+      "environment": {
+        "BCM_LAN_STATUS_FILE": "/relay/endpoint",
+        "BCM_LAN_AUTO": "1"
+      },
+      "image": "ghcr.io/doch2020/bcm-rvn:0.1.0-dev.6@sha256:c4fc3e17a2fbdcf56caadfa3297baea567cd48fed0ddd96111ae6f5cdcc9a78a",
+      "init": true,
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-file": "2",
+          "max-size": "5m"
+        }
+      },
+      "mem_limit": "64m",
+      "network_mode": "host",
+      "platform": "linux/amd64",
+      "read_only": true,
+      "restart": "on-failure:3",
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "user": "1000:1000",
+      "volumes": [
+        "${APP_DATA_DIR}/data/lan:/relay"
       ]
     }
   }

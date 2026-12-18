@@ -24,7 +24,7 @@
         "BCM_SOLO_ENABLED": "1",
         "BCM_MINER_HOST_IP": "${BCM_MINER_HOST_IP:-127.0.0.1}"
       },
-      "image": "ghcr.io/doch2020/bcm-xmr:0.1.0-dev.5@sha256:8b052d37834d9053a70a7fe362403af8c9def5c7c026c541144f4e6f9ba31750",
+      "image": "ghcr.io/doch2020/bcm-xmr:0.1.0-dev.6@sha256:6f204d951094f85d41d36c326e7d9afd8c5cc6ef6c7e3e0e912fac6b1c8b575e",
       "init": true,
       "logging": {
         "driver": "json-file",
@@ -47,7 +47,8 @@
       "user": "1000:1000",
       "volumes": [
         "${APP_DATA_DIR}/data/chain:/node:ro",
-        "${APP_DATA_DIR}/data/settings:/settings"
+        "${APP_DATA_DIR}/data/settings:/settings",
+        "${APP_DATA_DIR}/data/lan:/relay:ro"
       ]
     },
     "node": {
@@ -64,7 +65,7 @@
           "required": true
         }
       },
-      "image": "ghcr.io/doch2020/bcm-xmr:0.1.0-dev.5@sha256:8b052d37834d9053a70a7fe362403af8c9def5c7c026c541144f4e6f9ba31750",
+      "image": "ghcr.io/doch2020/bcm-xmr:0.1.0-dev.6@sha256:6f204d951094f85d41d36c326e7d9afd8c5cc6ef6c7e3e0e912fac6b1c8b575e",
       "init": true,
       "logging": {
         "driver": "json-file",
@@ -108,7 +109,7 @@
       "command": [
         "init"
       ],
-      "image": "ghcr.io/doch2020/bcm-xmr:0.1.0-dev.5@sha256:8b052d37834d9053a70a7fe362403af8c9def5c7c026c541144f4e6f9ba31750",
+      "image": "ghcr.io/doch2020/bcm-xmr:0.1.0-dev.6@sha256:6f204d951094f85d41d36c326e7d9afd8c5cc6ef6c7e3e0e912fac6b1c8b575e",
       "init": true,
       "logging": {
         "driver": "json-file",
@@ -131,7 +132,8 @@
       "user": "0:0",
       "volumes": [
         "${APP_DATA_DIR}/data/chain:/node",
-        "${APP_DATA_DIR}/data/settings:/settings"
+        "${APP_DATA_DIR}/data/settings:/settings",
+        "${APP_DATA_DIR}/data/lan:/relay"
       ]
     },
     "solo": {
@@ -150,7 +152,7 @@
         "python3",
         "/opt/bcm/solo_runner.py"
       ],
-      "image": "ghcr.io/doch2020/bcm-xmr:0.1.0-dev.5@sha256:8b052d37834d9053a70a7fe362403af8c9def5c7c026c541144f4e6f9ba31750",
+      "image": "ghcr.io/doch2020/bcm-xmr:0.1.0-dev.6@sha256:6f204d951094f85d41d36c326e7d9afd8c5cc6ef6c7e3e0e912fac6b1c8b575e",
       "init": true,
       "logging": {
         "driver": "json-file",
@@ -173,6 +175,48 @@
       "user": "1000:1000",
       "volumes": [
         "${APP_DATA_DIR}/data/settings:/settings"
+      ]
+    },
+    "lan": {
+      "cap_drop": [
+        "ALL"
+      ],
+      "command": [],
+      "cpus": 0.25,
+      "depends_on": {
+        "solo": {
+          "required": true,
+          "condition": "service_started"
+        }
+      },
+      "entrypoint": [
+        "python3",
+        "/opt/bcm/miner_lan.py"
+      ],
+      "environment": {
+        "BCM_LAN_STATUS_FILE": "/relay/endpoint",
+        "BCM_LAN_AUTO": "1"
+      },
+      "image": "ghcr.io/doch2020/bcm-xmr:0.1.0-dev.6@sha256:6f204d951094f85d41d36c326e7d9afd8c5cc6ef6c7e3e0e912fac6b1c8b575e",
+      "init": true,
+      "logging": {
+        "driver": "json-file",
+        "options": {
+          "max-file": "2",
+          "max-size": "5m"
+        }
+      },
+      "mem_limit": "64m",
+      "network_mode": "host",
+      "platform": "linux/amd64",
+      "read_only": true,
+      "restart": "on-failure:3",
+      "security_opt": [
+        "no-new-privileges:true"
+      ],
+      "user": "1000:1000",
+      "volumes": [
+        "${APP_DATA_DIR}/data/lan:/relay"
       ]
     }
   }
