@@ -33,7 +33,18 @@ html[data-theme="light"][data-chain="chc"] {--coin-line: #3d8496; --coin-accent:
 
 .solo-strip.overview-tiles {grid-template-columns: repeat(9, minmax(0, 1fr));}
 .solo-strip .tile .eyebrow {text-transform: uppercase;}
-.solo-strip .tile strong {font-variant-numeric: tabular-nums;}
+.solo-strip .tile {container-type: inline-size; min-width: 0;}
+.solo-strip .tile strong {
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: clamp(15px, 21cqi, 22px);
+}
+#solo-network-rate, #solo-rate {
+  display: block;
+  font-size: clamp(14px, 16cqi, 22px);
+  line-height: 1.2;
+}
 .solo-address-label {margin: .25rem 0;}
 .solo-address {
   display: block;
@@ -96,4 +107,7 @@ html[data-theme="light"][data-chain="chc"] {--coin-line: #3d8496; --coin-accent:
   .solo-strip.overview-tiles {grid-template-columns: repeat(3, minmax(0, 1fr));}
   .solo-round {grid-template-columns: 1fr auto; gap: .4rem .75rem;}
   .solo-round progress {grid-row: 2; grid-column: 1 / -1;}
+}
+@media (max-width: 390px) {
+  .solo-strip.overview-tiles {grid-template-columns: repeat(2, minmax(0, 1fr));}
 }
