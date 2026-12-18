@@ -2,7 +2,7 @@ name: Publish BCM SOLO development images
 
 on:
   push:
-    branches: [release/chc-luxos-handshake]
+    branches: [release/chc-version-rolling]
     paths: [.github/workflows/publish-node-solo.yml]
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {ticker: chc, version: 0.1.0-dev.9}
+          - {ticker: chc, version: 0.1.0-dev.10}
     env:
       TICKER: ${{ matrix.ticker }}
       TARGET: ${{ matrix.target }}

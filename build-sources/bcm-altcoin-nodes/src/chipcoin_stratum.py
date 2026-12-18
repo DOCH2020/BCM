@@ -27,6 +27,7 @@ MAX_WORKERS = 16
 PORT = 3393
 HEX4 = re.compile(r"[0-9a-fA-F]{8}")
 WORKER = re.compile(r"[A-Za-z0-9_-]{1,32}")
+VERSION_ROLLING_MASK = 0x1fffe000
 
 
 def core(path, payload=None):
@@ -55,6 +56,7 @@ class Pool:
         self.chain = config.chain_id
         self.genesis = config.canonical_genesis_hash
         self.share_target = DIFF_ONE // difficulty
+        self.rolling_difficulty = max(4096, difficulty) if network == "mainnet" else difficulty
         self.clients = {}
         self.jobs = {}
         self.parent = None
@@ -142,8 +144,20 @@ class Pool:
             if (len(params) != 2 or not isinstance(params[0], list) or not isinstance(params[1], dict)
                     or not all(isinstance(name, str) and 0 < len(name) <= 64 for name in params[0])):
                 raise ValueError("Invalid Stratum extension request")
-            # BIP 310 allows declining optional extensions without closing the handshake.
-            return dict.fromkeys(params[0], False)
+            result = dict.fromkeys(params[0], False)
+            if "version-rolling" in result and not client["subscribed"]:
+                requested = params[1].get("version-rolling.mask", "ffffffff")
+                minimum = params[1].get("version-rolling.min-bit-count", 2)
+                if (not isinstance(requested, str) or not HEX4.fullmatch(requested)
+                        or type(minimum) is not int or not 0 <= minimum <= 32):
+                    raise ValueError("Invalid version-rolling parameters")
+                allowed = int(requested, 16) & VERSION_ROLLING_MASK
+                accepted = bool(allowed) and allowed.bit_count() >= minimum
+                client["version_mask"] = allowed if accepted else 0
+                if accepted:
+                    result["version-rolling"] = True
+                    result["version-rolling.mask"] = f"{allowed:08x}"
+            return result
         if method == "mining.subscribe":
             if client["subscribed"]:
                 raise ValueError("Already subscribed")
@@ -169,9 +183,10 @@ class Pool:
         raise ValueError("Unsupported request")
 
     async def submit(self, client, params):
-        if len(params) != 5 or not all(isinstance(value, str) for value in params):
+        mask = client.get("version_mask", 0)
+        if len(params) != (6 if mask else 5) or not all(isinstance(value, str) for value in params):
             raise ValueError("Invalid share fields")
-        user, job_id, extranonce, timestamp, nonce = params
+        user, job_id, extranonce, timestamp, nonce = params[:5]
         if user != client["username"] or job_id not in self.jobs:
             raise ValueError("Stale job or mismatched worker")
         if not re.fullmatch(r"[0-9a-fA-F]{4}", extranonce) or not HEX4.fullmatch(timestamp) or not HEX4.fullmatch(nonce):
@@ -180,18 +195,28 @@ class Pool:
         if stamp > int(time.time()) + 30:
             raise ValueError("Share timestamp is in the future")
         job, seen = self.jobs[job_id]
-        candidate = job.candidate(client["extra"] + bytes.fromhex(extranonce), stamp, int(nonce, 16))
+        version = None
+        if mask:
+            if not HEX4.fullmatch(params[5]) or int(params[5], 16) & ~mask:
+                raise ValueError("Share version bits outside the negotiated mask")
+            version = (job.version & ~mask) | int(params[5], 16)
+        candidate = job.candidate(client["extra"] + bytes.fromhex(extranonce), stamp, int(nonce, 16),
+                                  version=version)
         digest = candidate.hash
         if digest in seen:
             raise ValueError("Duplicate share")
         value = int.from_bytes(digest, "big")
         network_hit = value <= bits_to_target(job.bits)
-        if value > self.share_target and not network_hit:
+        share_target = DIFF_ONE // self.rolling_difficulty if mask else self.share_target
+        if value > share_target and not network_hit:
+            if mask and int.from_bytes(digest, "little") <= share_target:
+                raise ValueError("Bitcoin-order share; Chipcoin requires native proof of work")
             raise ValueError("Low difficulty share")
         if len(seen) >= 10_000:
             raise ValueError("Job share limit reached")
         seen.add(digest)
-        self.stats.share(client["worker"], True, (1 << 256) // (value + 1))
+        self.stats.share(client["worker"], True, (1 << 256) // (value + 1),
+                         assigned_work=(1 << 256) // (share_target + 1))
         if network_hit:
             async with self.dispatch:
                 await self.submit_block(job, candidate)
@@ -240,7 +265,8 @@ class Pool:
                 else:
                     self.send(writer, {"id": request_id, "result": result, "error": None})
                     if method == "mining.authorize":
-                        self.notice(writer, "mining.set_difficulty", [self.difficulty])
+                        difficulty = self.rolling_difficulty if client.get("version_mask") else self.difficulty
+                        self.notice(writer, "mining.set_difficulty", [difficulty])
                         if self.jobs:
                             job_id = next(reversed(self.jobs))
                             self.notice(writer, "mining.notify", self.jobs[job_id][0].notification(job_id, True))

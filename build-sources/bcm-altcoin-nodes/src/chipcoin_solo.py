@@ -80,14 +80,15 @@ class ChipcoinJob:
                 [item.hex() for item in self.branches], f"{self.version:08x}", f"{self.bits:08x}",
                 f"{self.timestamp:08x}", clean]
 
-    def candidate(self, extra, timestamp, nonce):
+    def candidate(self, extra, timestamp, nonce, *, version=None):
         if len(extra) != 4 or timestamp < self.timestamp:
             raise ValueError("Invalid Chipcoin mining fields")
         coinbase = self.coinbase_prefix + extra + self.coinbase_suffix
         merkle = double_sha256(coinbase)
         for branch in self.branches:
             merkle = double_sha256(merkle + branch)
-        header = pack("<I", self.version) + self.previous + merkle + pack("<III", timestamp, self.bits, nonce)
+        header = pack("<I", self.version if version is None else version)
+        header += self.previous + merkle + pack("<III", timestamp, self.bits, nonce)
         return ChipcoinCandidate(header, coinbase, self.transactions)
 
 

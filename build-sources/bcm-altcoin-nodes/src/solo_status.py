@@ -35,13 +35,14 @@ class SoloStatus:
                 CREATE UNIQUE INDEX IF NOT EXISTS candidate_hash ON candidates(hash) WHERE hash != '—';
             """)
 
-    def share(self, worker, accepted, actual_work=0):
+    def share(self, worker, accepted, actual_work=0, *, assigned_work=None):
         now = time.time()
+        assigned = (self.assigned_work if assigned_work is None else assigned_work) if accepted else 0
         if self.db is None:
-            self.shares.append((now, worker, accepted, actual_work))
+            self.shares.append((now, worker, accepted, actual_work, assigned))
         else:
             self.db.execute("INSERT INTO shares(timestamp, worker, accepted, work, assigned) VALUES (?, ?, ?, ?, ?)",
-                            (now, worker, accepted, str(actual_work), str(self.assigned_work if accepted else 0)))
+                            (now, worker, accepted, str(actual_work), str(assigned)))
 
     def candidate(self, height, block_hash, active):
         if self.db is None:
@@ -65,8 +66,8 @@ class SoloStatus:
         if self.db is None:
             rows = [share for share in self.shares if share[0] >= now - 900]
             accepted = sum(row[2] for row in rows)
-            return (accepted, len(rows), accepted * self.assigned_work, max((row[3] for row in rows if row[2]), default=None),
-                    list(reversed(rows[-40:])), list(reversed(self.candidates)))
+            return (accepted, len(rows), sum(row[4] for row in rows), max((row[3] for row in rows if row[2]), default=None),
+                    [row[:4] for row in reversed(rows[-40:])], list(reversed(self.candidates)))
         if now >= self.next_cleanup:
             self.db.execute("DELETE FROM shares WHERE timestamp < ?", (now - 86_400,))
             self.next_cleanup = now + 3600

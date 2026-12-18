@@ -65,8 +65,10 @@ try:
         stream.flush()
     def recv():
         return json.loads(stream.readline())
-    send(0,"mining.configure",[["version-rolling","minimum-difficulty"],{"version-rolling.mask":"1fffe000"}])
-    assert recv() == {"id":0,"result":{"version-rolling":False,"minimum-difficulty":False},"error":None}
+    send(0,"mining.configure",[["version-rolling","subscribe-extranonce"],
+                              {"version-rolling.mask":"1fffe000","version-rolling.min-bit-count":16}])
+    assert recv() == {"id":0,"result":{"version-rolling":True,"version-rolling.mask":"1fffe000",
+                                     "subscribe-extranonce":False},"error":None}
     send(1,"mining.subscribe",[])
     subscription=recv()
     assert subscription["result"][2]==2
@@ -84,7 +86,8 @@ try:
     merkle=double_sha256(bytes.fromhex(prefix+extra1+extra2+suffix))
     for branch in merkle_path:
         merkle=double_sha256(merkle+bytes.fromhex(branch))
-    head=pack("<I",int(vers,16))+prev+merkle+pack("<II",int(ntime,16),int(bits,16))
+    rolled_version=(int(vers,16)&~0x1fffe000)|0x2000
+    head=pack("<I",rolled_version)+prev+merkle+pack("<II",int(ntime,16),int(bits,16))
     target=bits_to_target(int(bits,16))
     for nonce in range(2_000_000):
         digest=double_sha256(head+pack("<I",nonce))
@@ -92,12 +95,15 @@ try:
             break
     else:
         raise AssertionError("No proof within Devnet nonce budget")
-    send(3,"mining.submit",[username,job_id,extra2,ntime,f"{nonce:08x}"])
+    send(9,"mining.submit",[username,job_id,extra2,ntime,f"{nonce:08x}","00000001"])
+    outside=recv()
+    assert outside["id"]==9 and outside["error"][1]=="Share version bits outside the negotiated mask", outside
+    send(3,"mining.submit",[username,job_id,extra2,ntime,f"{nonce:08x}","00002000"])
     reply=recv()
     assert reply["id"]==3 and reply["result"] is True, reply
     found=fetch("/v1/block?hash="+digest.hex())
     assert found["on_active_chain"] is True
-    send(4,"mining.submit",[username,job_id,extra2,ntime,f"{nonce:08x}"])
+    send(4,"mining.submit",[username,job_id,extra2,ntime,f"{nonce:08x}","00002000"])
     reply=recv()
     assert reply["id"]==4 and reply["result"] is None, reply
     for _ in range(12):
@@ -115,7 +121,7 @@ try:
     for label in (b"Miner dashboard",b"Block Smasher",b"Workers",b"Recent Share History",b"Work per accepted share",
                   b"Connect your miner",b"Block estimate",b"Candidates and blocks"):
         assert label in html
-    print("CHC Devnet accepted a Stratum block and the dashboard reported real mining telemetry")
+    print("CHC Devnet accepted a block with negotiated version bits and rejected bits outside the mask")
 finally:
     process.terminate()
     process.wait(timeout=8)
