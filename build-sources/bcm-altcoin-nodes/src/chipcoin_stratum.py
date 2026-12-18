@@ -138,6 +138,12 @@ class Pool:
                          network_work=(1 << 256) // (target + 1) if target else None)
 
     async def request(self, writer, client, method, params):
+        if method == "mining.configure":
+            if (len(params) != 2 or not isinstance(params[0], list) or not isinstance(params[1], dict)
+                    or not all(isinstance(name, str) and 0 < len(name) <= 64 for name in params[0])):
+                raise ValueError("Invalid Stratum extension request")
+            # BIP 310 allows declining optional extensions without closing the handshake.
+            return dict.fromkeys(params[0], False)
         if method == "mining.subscribe":
             if client["subscribed"]:
                 raise ValueError("Already subscribed")

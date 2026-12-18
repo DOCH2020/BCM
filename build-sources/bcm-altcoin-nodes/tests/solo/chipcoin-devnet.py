@@ -65,6 +65,8 @@ try:
         stream.flush()
     def recv():
         return json.loads(stream.readline())
+    send(0,"mining.configure",[["version-rolling","minimum-difficulty"],{"version-rolling.mask":"1fffe000"}])
+    assert recv() == {"id":0,"result":{"version-rolling":False,"minimum-difficulty":False},"error":None}
     send(1,"mining.subscribe",[])
     subscription=recv()
     assert subscription["result"][2]==2
