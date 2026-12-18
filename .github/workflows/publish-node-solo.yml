@@ -2,7 +2,7 @@ name: Publish BCM SOLO development images
 
 on:
   push:
-    branches: [release/rvn-xmr-node-status]
+    branches: [release/chc-lan-mining]
     paths: [.github/workflows/publish-node-solo.yml]
 
 permissions:
@@ -20,8 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {ticker: rvn, target: ravencoin, version: 0.1.0-dev.5}
-          - {ticker: xmr, target: monero, version: 0.1.0-dev.5}
+          - {ticker: chc, version: 0.1.0-dev.8}
     env:
       TICKER: ${{ matrix.ticker }}
       TARGET: ${{ matrix.target }}
