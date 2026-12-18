@@ -79,6 +79,11 @@ html[data-theme="light"][data-chain="chc"] {--coin-line: #3d8496; --coin-accent:
 }
 #solo .rows dd {text-align: right; margin: 0; overflow-wrap: anywhere;}
 #solo .workers {padding: 0; list-style: none;}
+#solo-sessions .table-scroll, #solo-rejects .table-scroll {overflow-x: auto;}
+#solo-sessions table {white-space: nowrap; width: 100%;}
+#solo-rejects {margin-bottom: 1rem;}
+#solo-rejects summary {cursor: pointer; white-space: normal;}
+#solo-rejects td {white-space: normal; overflow-wrap: anywhere;}
 
 @media (max-width: 1080px) {
   .solo-strip.overview-tiles {grid-template-columns: repeat(5, minmax(0, 1fr));}

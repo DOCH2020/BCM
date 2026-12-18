@@ -2,7 +2,7 @@ name: Publish BCM SOLO development images
 
 on:
   push:
-    branches: [release/chc-version-rolling]
+    branches: [release/chc-worker-stats]
     paths: [.github/workflows/publish-node-solo.yml]
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {ticker: chc, version: 0.1.0-dev.10}
+          - {ticker: chc, version: 0.1.0-dev.11}
     env:
       TICKER: ${{ matrix.ticker }}
       TARGET: ${{ matrix.target }}
@@ -53,6 +53,9 @@ jobs:
             exit 0
           fi
           if [[ "$TICKER" == chc ]]; then
+            node --check src/app.js
+            python3 tests/solo/chipcoin_idle.py
+            PYTHONPATH=src python3 tests/solo/history.py
             tarball="$RUNNER_TEMP/chipcoin-core.tar.gz"
             curl -fsSL --proto '=https' --retry 3 \
               https://github.com/chipcoin-protocol/chipcoin/releases/download/mainnet-v0.1.4.2/mainnet-v0.1.4.2-docker-linux-amd64.tar.gz \
@@ -78,6 +81,24 @@ jobs:
             -e BCM_SETUP_PASSWORD=isolated-test-placeholder-00000000 \
             --entrypoint sh "$IMAGE" -c \
             'python3 /opt/bcm/app.py dashboard >/tmp/dashboard.log 2>&1 & python3 - || { cat /tmp/dashboard.log; exit 1; }' < tests/solo/setup.py
+
+      - name: Check CHC runtime session reporting on isolated storage
+        if: matrix.ticker == 'chc'
+        run: |
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,size=64m \
+            --tmpfs /node:rw,uid=1000,gid=1000,mode=700,size=128m \
+            --entrypoint sh "$IMAGE" -ec '
+              python3 /opt/bcm/chipcoin_node.py &
+              pid=$!
+              for i in $(seq 1 90); do
+                kill -0 "$pid" || exit 1
+                if test -s /node/bcm-sessions; then
+                  grep -Eq "^[0-9]+ 0$" /node/bcm-sessions
+                  exit 0
+                fi
+                sleep 1
+              done
+              exit 1'
 
       - name: Publish an immutable image
         env:

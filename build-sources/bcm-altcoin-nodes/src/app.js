@@ -59,7 +59,17 @@ function replaceRows(id, rows, columns, empty) {
 
 const displayCount = value => value == null ? '—' : count.format(value);
 const displayWork = value => value == null ? '—' : compact.format(value);
-const displayRate = value => value == null ? '—' : `${compact.format(value)} H/s`;
+const rateNumber = new Intl.NumberFormat(undefined, {maximumFractionDigits: 2});
+function displayRate(value) {
+  if (!Number.isFinite(value) || value < 0) return '—';
+  const units = ['H/s', 'kH/s', 'MH/s', 'GH/s', 'TH/s', 'PH/s', 'EH/s'];
+  let i = 0;
+  while (value >= 1000 && i < units.length - 1) {
+    value /= 1000;
+    i++;
+  }
+  return `${rateNumber.format(value)} ${units[i]}`;
+}
 
 function renderEstimate() {
   const rateInput = byId('solo-estimate-rate');
@@ -97,7 +107,9 @@ function renderSolo(data, syncStatus, syncProgress) {
   set('rate', displayRate(pool?.hashrate));
   set('accepted', displayCount(pool?.accepted));
   set('rejected', displayCount(pool?.rejected));
-  set('count', displayCount(pool?.workers.length));
+  const sessions = pool?.sessions;
+  set('rate-window', sessions ? 'Active sessions · up to 15 min' : 'Accepted work · 15 min');
+  set('count', displayCount(sessions?.length ?? pool?.workers.length));
   set('overview-best', displayWork(bestShare));
   set('found', displayCount(pool && candidates.filter(([, , active]) => active === true).length));
   set('relative', ratio == null ? '—' : percent.format(ratio));
@@ -119,9 +131,22 @@ function renderSolo(data, syncStatus, syncProgress) {
   estimateWork = networkWork;
   measuredRate = pool?.hashrate;
   renderEstimate();
-  set('workers-title', pool ? `Workers (${count.format(workers.length)})` : 'Workers');
+  set('workers-title', pool ? `Workers (${count.format(sessions?.length ?? workers.length)})` : 'Workers');
+  byId('solo-sessions').hidden = !sessions?.length;
+  if (sessions?.length) replaceRows('solo-session-rows', sessions.map(s => [
+    s.worker, displayRate(s.hashrate), `${Math.floor(s.seconds / 60)}m ${s.seconds % 60}s`,
+    displayCount(s.difficulty), displayCount(s.accepted), displayCount(s.rejected),
+    s.accepted + s.rejected ? percent.format(s.rejected / (s.accepted + s.rejected)) : '—',
+    s.reason ?? '—',
+  ]), 8, '');
+  byId('solo-rejects').hidden = !pool?.rejects?.length;
+  if (pool?.rejects?.length) {
+    const total = pool.accepted + pool.rejected;
+    set('reject-summary', `Rejections · ${percent.format(pool.rejected / total)} over 15 min · top 40 by worker and reason`);
+    replaceRows('solo-reject-rows', pool.rejects, 3, '');
+  }
   byId('solo-no-workers').hidden = workers.length > 0;
-  byId('solo-workers').hidden = workers.length === 0;
+  byId('solo-workers').hidden = Boolean(sessions) || workers.length === 0;
   byId('solo-workers').replaceChildren(...workers.map(worker => {
     const item = document.createElement('li');
     item.className = 'worker';
@@ -198,6 +223,10 @@ async function refresh() {
     byId('algorithm').textContent = data.algorithm;
     byId('pruning').textContent = data.pruning;
     byId('storage-title').textContent = isChipcoin || data.storage_mode === 'full' ? 'Full chain storage' : 'Pruned storage';
+    byId('peer-label').textContent = isChipcoin ? 'Peer connections · 1 min' : 'Peer connections';
+    byId('peer-note').hidden = !isChipcoin;
+    byId('operational-row').hidden = !isChipcoin;
+    byId('operational-count').textContent = displayCount(node.operational_peers);
     byId('peers').textContent = node.peers == null ? '—' : count.format(node.peers);
     byId('network-label').textContent = ['CHC', 'RVN'].includes(data.ticker) ? 'Known header height' : 'Known network height';
     byId('height').textContent = node.height == null ? '—' : count.format(node.height);

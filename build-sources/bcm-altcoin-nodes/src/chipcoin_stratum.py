@@ -1,6 +1,7 @@
 """Chipcoin SOLO development server using the documented CHC miner dialect."""
 
 import asyncio
+from collections import deque
 from hmac import compare_digest
 import json
 import os
@@ -28,6 +29,41 @@ PORT = 3393
 HEX4 = re.compile(r"[0-9a-fA-F]{8}")
 WORKER = re.compile(r"[A-Za-z0-9_-]{1,32}")
 VERSION_ROLLING_MASK = 0x1fffe000
+# A 17 MH/s CPU averages ~253 seconds between difficulty-one submissions.
+WORKER_IDLE_SECONDS = 1800
+
+
+class WorkerSession:
+    """Current connection only. Bound accepted-work samples to one per second."""
+
+    def __init__(self, worker, difficulty):
+        self.worker = worker
+        self.difficulty = difficulty
+        self.started = time.monotonic()
+        self.accepted = self.rejected = 0
+        self.reason = None
+        self.samples = deque(maxlen=901)
+
+    def record(self, work=0, reason=None):
+        if reason:
+            self.rejected += 1
+            self.reason = reason
+            return
+        self.accepted += 1
+        second = int(time.monotonic())
+        if self.samples and self.samples[-1][0] == second:
+            self.samples[-1][1] += work
+        else:
+            self.samples.append([second, work])
+
+    def snapshot(self):
+        now = time.monotonic()
+        while self.samples and self.samples[0][0] <= int(now) - 900:
+            self.samples.popleft()
+        seconds = min(900, max(1, now - self.started))
+        return dict(worker=self.worker, difficulty=self.difficulty, seconds=int(seconds),
+                    accepted=self.accepted, rejected=self.rejected, reason=self.reason,
+                    hashrate=sum(sample[1] for sample in self.samples) / seconds)
 
 
 def core(path, payload=None):
@@ -61,7 +97,8 @@ class Pool:
         self.jobs = {}
         self.parent = None
         self.last_job = 0.0
-        self.stats = SoloStatus(address, PORT, "Chipcoin Stratum V1 · SHA-256d", (1 << 256) // (self.share_target + 1), history)
+        self.stats = SoloStatus(address, PORT, "Chipcoin Stratum V1 · SHA-256d big-endian · use --algo chc",
+                                (1 << 256) // (self.share_target + 1), history)
         self.dispatch = asyncio.Lock()
 
     def send(self, writer, message):
@@ -135,8 +172,8 @@ class Pool:
     def write_status(self, path):
         latest = next(reversed(self.jobs.values()), None)
         target = bits_to_target(latest[0].bits) if latest else None
-        workers = (client["worker"] for client in self.clients.values() if client.get("worker"))
-        self.stats.write(path, ready=bool(self.jobs), workers=workers,
+        sessions = [client["session"].snapshot() for client in self.clients.values() if client.get("worker")]
+        self.stats.write(path, ready=bool(self.jobs), workers=[row["worker"] for row in sessions], sessions=sessions,
                          network_work=(1 << 256) // (target + 1) if target else None)
 
     async def request(self, writer, client, method, params):
@@ -176,6 +213,8 @@ class Pool:
             if not compare_digest(password.encode(), self.password):
                 raise ValueError("Invalid miner credentials")
             client["worker"] = worker or "default"
+            client["session"] = WorkerSession(client["worker"], self.rolling_difficulty
+                                              if client.get("version_mask") else self.difficulty)
             client["username"] = user
             return True
         if method == "mining.submit" and client.get("worker"):
@@ -215,8 +254,9 @@ class Pool:
         if len(seen) >= 10_000:
             raise ValueError("Job share limit reached")
         seen.add(digest)
-        self.stats.share(client["worker"], True, (1 << 256) // (value + 1),
-                         assigned_work=(1 << 256) // (share_target + 1))
+        assigned = (1 << 256) // (share_target + 1)
+        client["session"].record(assigned)
+        self.stats.share(client["worker"], True, (1 << 256) // (value + 1), assigned_work=assigned)
         if network_hit:
             async with self.dispatch:
                 await self.submit_block(job, candidate)
@@ -247,7 +287,11 @@ class Pool:
         client = {"extra": extra, "subscribed": False}
         self.clients[writer] = client
         try:
-            while line := await asyncio.wait_for(reader.readline(), 90):
+            while True:
+                timeout = WORKER_IDLE_SECONDS if client.get("worker") else 90
+                line = await asyncio.wait_for(reader.readline(), timeout)
+                if not line:
+                    break
                 request = json.loads(line)
                 if not isinstance(request, dict) or not isinstance(request.get("params", []), list):
                     break
@@ -257,7 +301,9 @@ class Pool:
                     result = await self.request(writer, client, method, request.get("params", []))
                 except ValueError as error:
                     if method == "mining.submit" and client.get("worker"):
-                        self.stats.share(client["worker"], False)
+                        reason = str(error)[:96] or "Invalid share"
+                        client["session"].record(reason=reason)
+                        self.stats.share(client["worker"], False, reason=reason)
                     self.send(writer, {"id": request_id, "result": None, "error": [20, str(error), None]})
                     if method == "mining.authorize":
                         await writer.drain()

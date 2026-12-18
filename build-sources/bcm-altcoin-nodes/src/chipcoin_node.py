@@ -1,8 +1,34 @@
 """Start the pinned Chipcoin CLI with BCM's private mainnet configuration."""
 
-import os
+import logging
+from pathlib import Path
+import re
+import tempfile
+import time
 
 from chipcoin.interfaces.seed_client import SeedClient, SeedClientError
+from chipcoin.interfaces.cli import main
+
+
+class SessionMetrics(logging.Handler):
+    """Export only Core's periodic handshaken-session count to the read-only dashboard mount."""
+    def __init__(self, path):
+        super().__init__(logging.INFO)
+        self.path = path
+
+    def emit(self, record):
+        if not str(record.msg).startswith("runtime memory metrics "):
+            return
+        match = re.search(r"\bsessions_handshaken=(\d+)\b", record.getMessage())
+        if not match:
+            return
+        try:
+            with tempfile.NamedTemporaryFile(dir=self.path.parent, mode="w", delete=False) as out:
+                out.write(f"{int(time.time())} {match[1]}")
+            Path(out.name).replace(self.path)
+        except OSError:
+            # A telemetry write failure must never stop the node.
+            return
 
 
 if __name__ == "__main__":
@@ -23,4 +49,7 @@ if __name__ == "__main__":
         command.extend(["--peer-source", "seed"])
         for peer in peers:
             command.extend(["--peer", f"{peer.host}:{peer.port}"])
-    os.execvp(command[0], command)
+    path = Path("/node/bcm-sessions")
+    path.unlink(missing_ok=True)
+    logging.getLogger("chipcoin.node.runtime").addHandler(SessionMetrics(path))
+    raise SystemExit(main(command[1:]))

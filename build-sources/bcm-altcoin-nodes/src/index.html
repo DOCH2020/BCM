@@ -54,7 +54,7 @@
     <div class="tiles overview-tiles metric-strip solo-strip">
       <div class="tile"><span class="eyebrow">Net hashrate</span><strong id="solo-network-rate">—</strong><small>Target-based estimate</small></div>
       <div class="tile"><span class="eyebrow">Network target</span><strong id="solo-network-work">—</strong><small>Expected work per block</small></div>
-      <div class="tile"><span class="eyebrow">Pool hashrate</span><strong id="solo-rate">—</strong><small>Accepted work · 15 min</small></div>
+      <div class="tile"><span class="eyebrow">Pool hashrate</span><strong id="solo-rate">—</strong><small id="solo-rate-window">Accepted work · 15 min</small></div>
       <div class="tile"><span class="eyebrow">Workers</span><strong id="solo-count">—</strong><small>Connected miners</small></div>
       <div class="tile"><span class="eyebrow">Accepted</span><strong id="solo-accepted">—</strong><small>Last 15 minutes</small></div>
       <div class="tile"><span class="eyebrow">Rejected</span><strong id="solo-rejected">—</strong><small>Last 15 minutes</small></div>
@@ -80,7 +80,18 @@
       <span id="solo-round-status">Connecting…</span>
       <div>Target <strong id="solo-round-work">—</strong></div>
     </section>
-    <section class="panel"><h2 id="solo-workers-title">Workers</h2><ul id="solo-workers" class="workers"></ul><p id="solo-no-workers" class="empty">No miners connected.</p></section>
+    <section class="panel">
+      <h2 id="solo-workers-title">Workers</h2>
+      <ul id="solo-workers" class="workers"></ul>
+      <p id="solo-no-workers" class="empty">No miners connected.</p>
+      <div id="solo-sessions" hidden>
+        <p class="note">Counts reset on reconnect. Hashrate uses accepted work since connection, up to 15 minutes. Early estimates fluctuate.</p>
+        <div class="table-scroll"><table>
+          <thead><tr><th>Worker</th><th>Hashrate</th><th>Window</th><th>Difficulty</th><th>Accepted</th><th>Rejected</th><th>Reject %</th><th>Last rejection</th></tr></thead>
+          <tbody id="solo-session-rows"></tbody>
+        </table></div>
+      </div>
+    </section>
     <section class="panel share-history">
       <h2>Recent Share History</h2>
       <div class="share-summary">
@@ -93,6 +104,13 @@
       <div class="columns">
         <div class="share-log-card">
           <h3>Live Share Log</h3>
+          <details id="solo-rejects" hidden>
+            <summary id="solo-reject-summary">Rejections</summary>
+            <div class="table-scroll"><table>
+              <thead><tr><th>Worker</th><th>Reason</th><th>Count</th></tr></thead>
+              <tbody id="solo-reject-rows"></tbody>
+            </table></div>
+          </details>
           <div class="table-scroll share-scroll"><table><thead><tr><th>Time</th><th>Worker</th><th>Work</th><th>Status</th></tr></thead><tbody id="solo-shares"></tbody></table></div>
         </div>
         <figure id="solo-share-chart" class="share-chart-card">
@@ -153,15 +171,17 @@
       <dl class="node-status-metrics">
         <div><dt>Validated height</dt><dd id="height">—</dd></div>
         <div><dt id="network-label">Known header height</dt><dd id="network-height">—</dd></div>
-        <div><dt>Peer connections</dt><dd id="peers">—</dd></div>
+        <div><dt id="peer-label">Peer connections</dt><dd id="peers">—</dd></div>
         <div><dt>Available storage</dt><dd id="free">—</dd></div>
       </dl>
       <p class="note">Header height can be ahead of verified blocks. Mining starts once the node is synchronized and the chain is verified.</p>
       <details id="node-network" class="node-extra">
         <summary>Sync and peers</summary>
+        <p id="peer-note" hidden>Peer connections count active sessions after handshake. The first sample takes about a minute. Operational peers may include disconnected nodes.</p>
         <dl class="rows">
           <div><dt>Chain</dt><dd id="chain-id">—</dd></div>
           <div><dt>Sync phase</dt><dd id="phase">—</dd></div>
+          <div id="operational-row" hidden><dt>Operational peers</dt><dd id="operational-count">—</dd></div>
         </dl>
       </details>
       <details id="node-storage" class="node-extra">

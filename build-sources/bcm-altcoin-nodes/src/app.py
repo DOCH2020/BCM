@@ -52,7 +52,7 @@ PROFILES = {
     },
     "chc": {
         "name": "Chipcoin", "algorithm": "CHC · Mainnet",
-        "miner_port": 3393, "miner_protocol": "Chipcoin Stratum V1 · SHA-256d",
+        "miner_port": 3393, "miner_protocol": "Chipcoin Stratum V1 · SHA-256d big-endian · use --algo chc",
         "pruning": "Full validation from genesis. The chain database grows as the network adds blocks.",
         "port": 8113, "rpc_port": 8080,
         "command": [sys.executable, str(ASSETS / "chipcoin_node.py")],
@@ -141,6 +141,14 @@ def poll_node():
             return {"wrong_network": True}
         height = result["height"]
         peers = result["operational_peer_count"]
+        connections = None
+        try:
+            with (NODE / "bcm-sessions").open("r", encoding="ascii") as metrics:
+                updated, active = map(int, metrics.read(64).split())
+            if 0 <= time.time() - updated <= 95 and active >= 0:
+                connections = active
+        except (OSError, ValueError):
+            pass
         sync = result["sync"]
         target = max(height or 0, sync["remote_height"] or 0, sync["best_header_height"] or 0)
         synced = height is not None and peers > 0 and sync["phase"] == "synced" and height == target
@@ -156,7 +164,8 @@ def poll_node():
             spacing = target_block_time_seconds_for_height(next_height, mainnet.params)
             mining = {"network_work": expected_work, "network_hashrate": expected_work / spacing}
         return {
-            "height": height, "network_height": network_height, "peers": peers,
+            "height": height, "network_height": network_height, "peers": connections,
+            "operational_peers": peers,
             "progress": height / network_height if height is not None and network_height else None,
             "synced": synced, "waiting_for_peers": peers == 0,
             "phase": sync["mode"], "chain_id": result["chain_id"],

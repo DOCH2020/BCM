@@ -48,8 +48,8 @@ def record_endpoint(path, address):
             temporary.unlink(missing_ok=True)
 
 
-async def copy_stream(reader, writer):
-    while data := await asyncio.wait_for(reader.read(8192), timeout=120):
+async def copy_stream(reader, writer, idle=120):
+    while data := await asyncio.wait_for(reader.read(8192), timeout=idle):
         writer.write(data)
         await asyncio.wait_for(writer.drain(), timeout=10)
 
@@ -69,7 +69,8 @@ class MinerRelay:
         try:
             upstream_reader, upstream = await asyncio.wait_for(asyncio.open_connection("127.0.0.1", PORT), 4)
             pumps = [
-                asyncio.create_task(copy_stream(reader, upstream)),
+                # Allow the CHC server to enforce its authenticated CPU timeout.
+                asyncio.create_task(copy_stream(reader, upstream, 1830 if PORT == 3393 else 120)),
                 asyncio.create_task(copy_stream(upstream_reader, writer)),
             ]
             try:

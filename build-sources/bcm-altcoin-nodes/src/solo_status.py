@@ -35,11 +35,17 @@ class SoloStatus:
                 CREATE UNIQUE INDEX IF NOT EXISTS candidate_hash ON candidates(hash) WHERE hash != '—';
             """)
 
-    def share(self, worker, accepted, actual_work=0, *, assigned_work=None):
+            if port == 3393 and "reason" not in {row[1] for row in self.db.execute("PRAGMA table_info(shares)")}:
+                self.db.execute("ALTER TABLE shares ADD COLUMN reason TEXT")
+
+    def share(self, worker, accepted, actual_work=0, *, assigned_work=None, reason=None):
         now = time.time()
         assigned = (self.assigned_work if assigned_work is None else assigned_work) if accepted else 0
         if self.db is None:
-            self.shares.append((now, worker, accepted, actual_work, assigned))
+            self.shares.append((now, worker, accepted, actual_work, assigned, reason))
+        elif reason and self.port == 3393:
+            self.db.execute("INSERT INTO shares(timestamp, worker, accepted, work, assigned, reason) VALUES (?, ?, 0, '0', '0', ?)",
+                            (now, worker, reason))
         else:
             self.db.execute("INSERT INTO shares(timestamp, worker, accepted, work, assigned) VALUES (?, ?, ?, ?, ?)",
                             (now, worker, accepted, str(actual_work), str(assigned)))
@@ -90,7 +96,7 @@ class SoloStatus:
                           "SELECT height, hash, active FROM candidates ORDER BY id DESC LIMIT 50")]
         return accepted, total, expected_work, int(best[0]) if best else None, shares, candidates
 
-    def write(self, path, *, ready, workers, network_work):
+    def write(self, path, *, ready, workers, network_work, sessions=None):
         now = time.time()
         accepted, total, expected_work, best, shares, candidates = self.recent(now)
         state = {
@@ -102,6 +108,15 @@ class SoloStatus:
             "network_work": network_work,
             "shares": shares, "candidates": candidates,
         }
+        if sessions is not None:
+            state["sessions"] = sessions
+            state["hashrate"] = sum(row["hashrate"] for row in sessions)
+            if self.db is not None:
+                state["rejects"] = self.db.execute("""
+                    SELECT worker, COALESCE(reason, 'Reason unavailable'), COUNT(*) AS n
+                    FROM shares WHERE timestamp >= ? AND accepted = 0
+                    GROUP BY worker, reason ORDER BY n DESC, worker LIMIT 40
+                """, (now - 900,)).fetchall() if total > accepted else []
         with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as output:
             temporary = Path(output.name)
             try:
