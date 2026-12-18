@@ -24,7 +24,7 @@
         "BCM_SOLO_ENABLED": "1",
         "BCM_MINER_HOST_IP": "${BCM_MINER_HOST_IP:-127.0.0.1}"
       },
-      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.8@sha256:8162afa9542069760207bbad295f828b1f5a48a0b02f5f4977a1ade9eca11d9c",
+      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.9@sha256:26b2782b1db426aeefddbd7acd3bbcb8db8133a3dbe2410c55371e3058e16c44",
       "init": true,
       "logging": {
         "driver": "json-file",
@@ -64,7 +64,7 @@
           "required": true
         }
       },
-      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.8@sha256:8162afa9542069760207bbad295f828b1f5a48a0b02f5f4977a1ade9eca11d9c",
+      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.9@sha256:26b2782b1db426aeefddbd7acd3bbcb8db8133a3dbe2410c55371e3058e16c44",
       "init": true,
       "logging": {
         "driver": "json-file",
@@ -105,7 +105,7 @@
       "command": [
         "init"
       ],
-      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.8@sha256:8162afa9542069760207bbad295f828b1f5a48a0b02f5f4977a1ade9eca11d9c",
+      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.9@sha256:26b2782b1db426aeefddbd7acd3bbcb8db8133a3dbe2410c55371e3058e16c44",
       "init": true,
       "logging": {
         "driver": "json-file",
@@ -147,7 +147,7 @@
         "python3",
         "/opt/bcm/solo_runner.py"
       ],
-      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.8@sha256:8162afa9542069760207bbad295f828b1f5a48a0b02f5f4977a1ade9eca11d9c",
+      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.9@sha256:26b2782b1db426aeefddbd7acd3bbcb8db8133a3dbe2410c55371e3058e16c44",
       "init": true,
       "logging": {
         "driver": "json-file",
@@ -188,7 +188,7 @@
         "python3",
         "/opt/bcm/chipcoin_lan.py"
       ],
-      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.8@sha256:8162afa9542069760207bbad295f828b1f5a48a0b02f5f4977a1ade9eca11d9c",
+      "image": "ghcr.io/doch2020/bcm-chc:0.1.0-dev.9@sha256:26b2782b1db426aeefddbd7acd3bbcb8db8133a3dbe2410c55371e3058e16c44",
       "init": true,
       "logging": {
         "driver": "json-file",

@@ -3,12 +3,12 @@
   "id": "bcm-chc",
   "name": "BCM Chipcoin Node (Development)",
   "category": "Finance",
-  "version": "0.1.0-dev.8",
+  "version": "0.1.0-dev.9",
   "tagline": "Your Chipcoin node and SOLO mining dashboard",
   "description": "Chipcoin Core for Linux AMD64 with full validation from genesis, persistent chain storage, and a BCM sync dashboard. Mainnet disk use grows with the chain. Adds opt-in SOLO mining for a Chipcoin-compatible SHA-256d miner using a public payout address from your existing wallet. Linux AMD64 development release.",
   "developer": "Bluefields Cryptocurrency Mining",
   "website": "https://github.com/DOCH2020/BCM",
-  "repo": "https://github.com/DOCH2020/BCM/tree/36b790c83e69a42d20fdb69ba63f3745bca53645/build-sources/bcm-altcoin-nodes",
+  "repo": "https://github.com/DOCH2020/BCM/tree/7aa80d5cd60b87ec0f51f42d4a4828c27962e4db/build-sources/bcm-altcoin-nodes",
   "support": "https://github.com/DOCH2020/BCM/issues",
   "port": 8113,
   "gallery": [],
@@ -25,5 +25,5 @@
   ],
   "submitter": "DOCH2020",
   "icon": "https://raw.githubusercontent.com/DOCH2020/BCM/main/bcm-chc-icon.png",
-  "releaseNotes": "Adds opt-in private LAN access for Chipcoin Stratum. The LAN service stays disabled until an administrator configures the private host address (BCM_LAN_HOST) and its allowed subnet (BCM_LAN_SUBNET). The existing local listener and chain data are preserved."
+  "releaseNotes": "Handles BIP 310 mining.configure requests from Stratum miners such as LuxOS and declines optional extensions without blocking the handshake. Existing LAN, node data, and mining setup are preserved."
 }
