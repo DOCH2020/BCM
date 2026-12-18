@@ -1,4 +1,7 @@
 services:
+  storage_init:
+    volumes:
+      - ${APP_DATA_DIR}/data/lan:/relay
   node:
     ports:
       - "${BCM_MINER_HOST_IP:-127.0.0.1}:3394:3394/tcp"
@@ -6,6 +9,33 @@ services:
     environment:
       BCM_SOLO_ENABLED: "1"
       BCM_MINER_HOST_IP: "${BCM_MINER_HOST_IP:-127.0.0.1}"
+    volumes:
+      - ${APP_DATA_DIR}/data/lan:/relay:ro
+  lan:
+    image: bcm-rvn:dev
+    platform: linux/amd64
+    user: "1000:1000"
+    init: true
+    read_only: true
+    network_mode: host
+    depends_on: [solo]
+    entrypoint: ["python3", "/opt/bcm/miner_lan.py"]
+    command: []
+    environment:
+      BCM_LAN_AUTO: "1"
+      BCM_LAN_STATUS_FILE: /relay/endpoint
+    restart: "on-failure:3"
+    cpus: 0.25
+    mem_limit: 64m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "2"
+    volumes:
+      - ${APP_DATA_DIR}/data/lan:/relay
   solo:
     image: bcm-rvn-solo:dev
     platform: linux/amd64

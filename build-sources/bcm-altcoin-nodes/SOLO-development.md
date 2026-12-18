@@ -36,7 +36,7 @@ Each source package has an opt-in `compose.solo.yml` for use alongside its `dock
 | RVN | 3394 | KAWPOW GPU | Ravencoin mainnet P2PKH |
 | XMR | 3395 | XMRig RandomX CPU | Primary Monero mainnet address |
 
-The overlays publish only the Stratum port on host loopback by default. Set `BCM_MINER_HOST_IP` to the development host's private interface address for a LAN miner. Stratum uses plaintext and the standard password is public, so keep the listener on a trusted network. The dashboard setup endpoint requires the Umbrel app password and persists the miner configuration in the app's private settings directory.
+The node containers publish Stratum on host loopback. The Ravencoin and Monero store packages add a relay that binds only to the private IPv4 address of Umbrel's default interface and only accepts miners on its subnet. With no supported private address, the relay stays disabled. Set `BCM_LAN_HOST` and `BCM_LAN_SUBNET` on the `lan` service to select a different private interface, or disable automatic binding with `BCM_LAN_AUTO=0`. Stratum uses plaintext and the standard password is public, so keep the listener on a trusted network. The relay shares its endpoint with the dashboard through a separate directory. Payouts and miner credentials stay in the application's private settings directory.
 
 CHC and XMR store recent shares and candidate history locally in SQLite and periodically recheck recent candidates. RVN uses the upstream accounting database and reconciliation. Its BCM live share and candidate list starts fresh whenever the backend restarts.
 

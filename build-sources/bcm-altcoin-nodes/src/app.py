@@ -4,6 +4,7 @@ import base64
 import hashlib
 from hmac import compare_digest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from ipaddress import IPv4Address
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,7 @@ from urllib.request import Request, ProxyHandler, build_opener
 
 NODE = Path("/node")
 SETTINGS = Path("/settings")
+LAN = Path("/relay")
 START = SETTINGS / "started"
 SOLO_CONFIG = SETTINGS / "solo-config.json"
 ASSETS = Path(__file__).parent
@@ -251,6 +253,12 @@ class Handler(BaseHTTPRequestHandler):
                 status["storage_mode"] = mode
                 status["storage_locked"] = started or CHAIN == "chc"
                 status["miner_host"] = os.environ.get("BCM_MINER_HOST_IP", "127.0.0.1")
+                if status["miner_host"] == "127.0.0.1":
+                    try:
+                        with (LAN / "endpoint").open("r", encoding="ascii") as endpoint:
+                            status["miner_host"] = str(IPv4Address(endpoint.read(16)))
+                    except (OSError, ValueError):
+                        pass
                 status["miner_port"] = PROFILE["miner_port"]
                 status["miner_protocol"] = PROFILE["miner_protocol"]
                 if config:
@@ -350,7 +358,8 @@ class Handler(BaseHTTPRequestHandler):
 
 def initialize():
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-    for directory in (NODE, SETTINGS):
+    directories = (NODE, SETTINGS, LAN) if LAN.is_dir() else (NODE, SETTINGS)
+    for directory in directories:
         descriptor = os.open(directory, flags)
         try:
             info = os.fstat(descriptor)
