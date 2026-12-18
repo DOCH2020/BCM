@@ -63,15 +63,18 @@
       <div class="tile"><span class="eyebrow">Best vs. target</span><strong id="solo-relative">—</strong><small>Best share / target work</small></div>
     </div>
     <section class="panel sniper-panel sniper-energy">
-      <div class="section-head"><h2 id="solo-smasher-title">Block Smasher</h2><span class="pill">Best share work · 15 min</span></div>
+      <div class="section-head"><h2 id="solo-smasher-title">Block Smasher</h2><span class="pill">Best share · 15 min · Log scale</span></div>
       <div class="values">
         <div><span>Best share</span><strong class="best" id="solo-best">—</strong></div>
         <div class="target"><span>Network target</span><strong id="solo-work">—</strong></div>
       </div>
-      <div class="arena solo-arena">
+      <div class="arena solo-arena unavailable" id="solo-arena">
         <div class="guide"></div><div class="edge left"></div><div class="edge right"></div>
-        <progress id="solo-effort" max="1" value="0" aria-label="Best share work relative to network target"></progress>
-        <div class="core"><img src="/coin.png" alt="" width="56" height="56"></div><span class="core-label">TARGET</span>
+        <div class="beam left" aria-hidden="true"><span class="trail"></span></div>
+        <div class="beam right" aria-hidden="true"><span class="trail"></span></div>
+        <div class="explosion" id="solo-impact" aria-hidden="true"><span class="flash"></span><span class="ring"></span><span class="ring gold"></span></div>
+        <progress id="solo-effort" max="1" value="0" aria-label="Best share versus network target on a logarithmic scale"></progress>
+        <div class="core"><img src="/coin.png" alt="" width="56" height="56"></div><span class="core-label" id="solo-core-label">TARGET</span>
       </div>
     </section>
     <section class="panel round-panel solo-round" aria-label="Mining round">

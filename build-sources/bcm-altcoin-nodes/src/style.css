@@ -53,12 +53,15 @@ html[data-theme="light"][data-chain="chc"] {--coin-line: #3d8496; --coin-accent:
 
 .sniper-energy .solo-arena progress {
   position: absolute;
-  inset: 61px 0 auto;
-  height: 5px;
-  background: transparent;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
 }
-.solo-arena progress::-webkit-progress-bar {background: transparent;}
-.solo-arena progress::-webkit-progress-value {background: var(--gold);}
+.solo-arena.unavailable .beam {visibility: hidden;}
+.solo-arena.offscreen *, .solo-arena.offscreen *::before, .solo-arena.offscreen *::after,
+.solo-arena.unavailable .beam, .solo-arena.unavailable .beam::before,
+.solo-arena.unavailable .beam::after, .solo-arena.unavailable .trail {animation-play-state: paused;}
+.solo-arena .core-label {white-space: nowrap;}
 .solo-round {display: grid; grid-template-columns: auto minmax(3rem, 1fr) auto auto; align-items: center; gap: .75rem;}
 .solo-round progress {height: 5px;}
 .solo-round #solo-round-status {color: var(--muted);}

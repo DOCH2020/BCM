@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {ticker: chc, version: 0.1.0-dev.11}
+          - {ticker: chc, version: 0.1.0-dev.12}
     env:
       TICKER: ${{ matrix.ticker }}
       TARGET: ${{ matrix.target }}

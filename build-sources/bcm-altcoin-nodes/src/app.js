@@ -82,6 +82,40 @@ function renderEstimate() {
   byId('solo-estimate-chance').textContent = available ? percent.format(-Math.expm1(-86400 / seconds)) : '—';
 }
 
+const arena = byId('solo-arena');
+let impactTimer, resetTimer, lastImpact;
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(([entry]) => {
+    arena.classList.toggle('offscreen', !entry.isIntersecting);
+  }).observe(arena);
+}
+
+function renderSmasher(best, target) {
+  const valid = Number.isFinite(best) && best > 0 && Number.isFinite(target) && target > 0;
+  const fraction = valid ? Math.min(1, Math.log1p(best) / Math.log1p(target)) : 0;
+  const reached = valid && best >= target;
+  byId('solo-effort').value = fraction;
+  arena.style.setProperty('--fill', `${50 * fraction}%`);
+  arena.style.setProperty('--core-inset', `${34 * fraction}px`);
+  arena.classList.toggle('unavailable', !valid);
+  arena.classList.toggle('reached', reached);
+  byId('solo-core-label').textContent = reached ? 'TARGET REACHED' : 'TARGET';
+  if (!reached) {
+    clearTimeout(impactTimer);
+    clearTimeout(resetTimer);
+    arena.classList.remove('exploding');
+    return;
+  }
+  const key = `${best}/${target}`;
+  if (key === lastImpact) return;
+  lastImpact = key;
+  clearTimeout(impactTimer);
+  impactTimer = setTimeout(() => {
+    arena.classList.add('exploding');
+    resetTimer = setTimeout(() => arena.classList.remove('exploding'), 1650);
+  }, 950);
+}
+
 function renderSolo(data, syncStatus, syncProgress) {
   const enabled = data.solo_configured === true && !editingPayout;
   byId('solo').hidden = !enabled;
@@ -116,7 +150,7 @@ function renderSolo(data, syncStatus, syncProgress) {
   set('smasher-title', `${ticker} · Block Smasher`);
   set('best', displayWork(bestShare));
   set('work', displayWork(networkWork));
-  byId('solo-effort').value = Math.min(1, ratio ?? 0);
+  renderSmasher(bestShare, networkWork);
   set('round-height', displayCount(node?.synced && node.height != null ? node.height + 1 : null));
   set('round-status', syncStatus);
   set('round-work', displayWork(networkWork));
