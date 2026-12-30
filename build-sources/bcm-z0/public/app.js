@@ -40,6 +40,7 @@ const lanes={
 };
 let gpuTab='pool';
 for(const kind of ['bench','pool']) $('gpu-'+kind).onclick=()=>{gpuTab=kind;renderGPU()};
+const vdRuns={"up":{"change":60.813,"peak":45.9,"rejected":[244.12],"shares":[[16.125,256],[21.11,256],[26.516,256],[31.469,256],[36.344,256],[51.594,256],[52.0,256],[56.797,256],[66.953,512],[92.203,512],[97.172,512],[107.297,512],[112.391,512],[112.594,512],[117.922,512],[132.875,512],[168.219,512],[173.438,512],[234.063,512],[254.0,512],[279.485,512],[289.75,512],[294.5,512]]},"down":{"change":61.313,"peak":45.8,"rejected":[],"shares":[[57.313,512],[67.313,256],[92.781,256],[98.063,256],[113.094,256],[138.344,256],[143.359,256],[158.453,256],[163.594,256],[163.906,256],[163.938,256],[219.297,256],[234.25,256],[234.281,256],[234.5,256],[249.797,256],[249.875,256],[259.797,256],[259.859,256],[264.625,256],[269.734,256],[279.813,256],[280.188,256],[289.891,256]]}};
 let activeLane='sha';
 function selectLane(id){
  activeLane=id;
@@ -132,6 +133,7 @@ function renderGPU(){
 }
 function renderWorkers(){
  renderGPU();
+ $('asic-lab').hidden=activeLane!=='sha';
  const report=current.lanes?.[activeLane==='sha'?'sha256d':activeLane];
  const workers=$('workers');
  document.querySelector('.hero .muted').textContent=current.gpu?'Local GPU lab · No payouts':current.lab?'Simulation · Local workers only · No payouts':'SOLO development build · Mining disabled';
@@ -170,6 +172,32 @@ function renderWorkers(){
    const cell=document.createElement('div'),key=document.createElement('small'),val=document.createElement('b');
    key.textContent=label;val.textContent=value;cell.append(key,val);row.append(cell);
   }
+  for(const [i,profile] of (worker.profiles||[]).entries()){
+   const detail=document.createElement('div');
+   detail.className='vd-live';
+   const title=document.createElement('b');
+   title.textContent=(profile.adaptive?'VarDiff':'Fixed')+' · '+formatWork(profile.difficulty);
+   const meta=document.createElement('span');
+   meta.textContent='Connection '+(i+1)+(profile.adaptive?' · Target '+profile.target_seconds+' s · Changes '+profile.changes:'');
+   detail.append(title,meta);row.append(detail);
+  }
   workers.append(row);
  }
 }
+
+function showTrial(id){
+ const run=vdRuns[id],up=id==='up',x=run.change*3;
+ for(const key of Object.keys(vdRuns))$('vd-'+key).setAttribute('aria-pressed',String(key===id));
+ text('vd-rate',(run.shares.reduce((s,r)=>s+r[1],0)*2**32/300/1e9).toFixed(1)+' GH/s');
+ text('vd-ok',run.shares.length);
+ text('vd-bad',run.rejected.length);
+ text('vd-temp',run.peak+' °C');
+ text('vd-switch','Changed at '+run.change.toFixed(1)+' s');
+ text('vd-note','SHA256d · 10% allocation · '+(up?30:8)+' s target · 1 connection · No payouts');
+ $('vd-step').setAttribute('d','M0 '+(up?80:20)+'H'+x+'V'+(up?20:80)+'H900');
+ $('vd-marks').setAttribute('d',run.shares.map(([t,d])=>'M'+(3*t)+' '+(d===512?11:71)+'v18').join(' '));
+ $('vd-reject').setAttribute('d',run.rejected.map(t=>'M'+(3*t)+' '+(t>run.change&&up?8:68)+'v24').join(' '));
+ $('vd-late').hidden=!run.rejected.length;
+}
+for(const key of Object.keys(vdRuns))$('vd-'+key).onclick=()=>showTrial(key);
+showTrial('up');

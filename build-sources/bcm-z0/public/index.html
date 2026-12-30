@@ -2,6 +2,27 @@
 <html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Genesis Lab · Z0 SOLO</title><link rel="icon" href="z0-crystal.png"><link rel="stylesheet" href="style.css"><script defer src="gpu-data.js"></script><script defer src="app.js"></script></head><body>
 <header><div class="wrap masthead"><span class="wordmark">BLUEFIELDS<br>CRYPTOCURRENCY MINING</span><img src="bcm-logo.webp" alt="Bluefields BCM" width="230" height="110"><button id="theme" aria-label="Switch to light theme">Light mode</button></div></header><main class="wrap"><div class="breadcrumb">BCM / Local mining / Z0</div><div class="hero"><div class="coin-heading"><img class="bch-coin" src="z0-crystal.png" alt="Z0 crystal coin" width="110" height="110"><div><div class="eyebrow">YOUR NODE. YOUR WORK. YOUR BLOCK.</div><h1>Genesis Lab <span>Z0</span></h1><p class="muted">SOLO development build · Mining disabled</p></div></div>
 <div class="modes"><button id="sha" aria-pressed="true" class="selected">SHA256d</button><button id="scrypt" aria-pressed="false">Scrypt</button><button id="qpow" aria-pressed="false">GPU / CPU</button></div></div>
+<section id="asic-lab" class="panel" hidden aria-label="Saved ASIC tests">
+<div class="section-head"><h2>HarloLabs · VarDiff</h2><span class="pill">Saved ASIC test</span></div>
+<div class="gpu-tabs" aria-label="Recorded session"><button id="vd-up" aria-pressed="true">256 → 512</button><button id="vd-down" aria-pressed="false">512 → 256</button></div>
+<div class="gpu-grid" aria-live="polite">
+<div><small>Estimated rate</small><b id="vd-rate"></b></div>
+<div><small>Accepted</small><b id="vd-ok"></b></div>
+<div><small>Rejected</small><b id="vd-bad"></b></div>
+<div><small>Peak temperature</small><b id="vd-temp"></b></div>
+</div>
+<div class="gpu-plot vd-plot">
+<div><strong>Assigned difficulty</strong><span id="vd-switch"></span></div>
+<div class="vd-graph"><span>512</span><span>256</span>
+<svg viewBox="0 0 900 120" preserveAspectRatio="none" aria-hidden="true">
+<path class="vd-grid" d="M0 20H900 M0 80H900 M180 0V120 M360 0V120 M540 0V120 M720 0V120"/>
+<path id="vd-step" class="vd-step"/><path id="vd-marks" class="vd-marks"/><path id="vd-reject" class="vd-reject"/>
+</svg></div>
+<div class="vd-axis"><span>0</span><span>1m</span><span>2m</span><span>3m</span><span>4m</span><span>5m</span></div>
+<div class="vd-legend"><span>Accepted share</span><span id="vd-late">Rejected share</span></div>
+</div>
+<p class="muted" id="vd-note"></p>
+</section>
 <section id="gpu-lab" class="panel" hidden aria-label="GPU lab results">
 <div class="section-head"><h2>GeForce RTX 3070</h2><span class="pill" id="gpu-state">Saved test</span></div>
 <div class="gpu-tabs" role="group" aria-label="GPU data source"><button id="gpu-pool">Pool session</button><button id="gpu-bench">Benchmark</button></div>
@@ -22,5 +43,3 @@
 <section class="panel round-panel" id="round-panel"><div class="round-header"><div>Chain tip <strong id="round-height">—</strong> <button class="round-help" id="round-help" aria-label="About network rounds" title="Age of the latest Z0 block against the 30-second network average.">?</button></div><progress id="round-time-bar" max="100" value="0" aria-label="Elapsed round time relative to the 30-second network target interval"></progress><div class="round-clock"><strong id="round-elapsed" role="timer" aria-live="off">—</strong><span class="round-reference" title="Network target interval; not a deadline"> / ~00:00:30</span></div><div>Z0 mainnet</div></div></section><section class="panel"><div class="section-head"><h2 id="workers-heading">Workers</h2></div><div id="workers" class="workers"><p class="empty">Worker history appears after real accepted shares arrive.</p></div></section>
 <section class="panel"><div class="section-head"><h2>Miner connection</h2><span id="hardware" class="pill">S21 / Bitaxe</span></div><p class="muted"><strong id="protocol"></strong> · <span id="port-note"></span></p></section>
 <footer><span>Bluefields Cryptocurrency Mining · Genesis Lab</span><span id="stamp"></span></footer></main></body></html>
-
-
