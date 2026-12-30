@@ -1,0 +1,32 @@
+# Reserved assignments only. No listener or host publishing in this build.
+x-mining-ports:
+  sha256d: 3371/tcp
+  scrypt: 3372/tcp
+  qpow: 3373/udp
+services:
+  app_proxy:
+    environment:
+      APP_HOST: bcm-z0_node_1
+      APP_PORT: "8116"
+  node:
+    image: ghcr.io/doch2020/bcm-z0:0.1.0-dev.10@sha256:23992fbca6618c2b17e63b2bab4342c1a286f2c14b0b6e3609cd1f96c9d5a899
+    platform: linux/amd64
+    user: "1000:1000"
+    init: true
+    restart: on-failure
+    stop_grace_period: 180s
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:rw,size=64m,mode=1777"]
+    volumes:
+      - "${APP_DATA_DIR}/data/chain:/chain"
+    mem_limit: 5g
+    cpus: 2
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8116/api/status',timeout=3)"]
+      interval: 30s
+      retries: 3
+
+
+
