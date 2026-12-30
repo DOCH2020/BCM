@@ -9,7 +9,7 @@ services:
       APP_HOST: bcm-z0_node_1
       APP_PORT: "8116"
   node:
-    image: ghcr.io/doch2020/bcm-z0:0.1.0-dev.13@sha256:9b8e59dd7cb383b44652597b317b53f5304763eb409e63067e866cd9fdb55613
+    image: ghcr.io/doch2020/bcm-z0:0.1.0-dev.14@sha256:6abe9b5d7709267a80724da41ab93823c18aeeae0a2d3adf9f35754fec03a43f
     platform: linux/amd64
     user: "1000:1000"
     init: true
