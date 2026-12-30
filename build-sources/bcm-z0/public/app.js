@@ -43,6 +43,7 @@ for(const kind of ['bench','pool']) $('gpu-'+kind).onclick=()=>{gpuTab=kind;rend
 const vdRuns={"up":{"change":60.813,"peak":45.9,"rejected":[244.12],"shares":[[16.125,256],[21.11,256],[26.516,256],[31.469,256],[36.344,256],[51.594,256],[52.0,256],[56.797,256],[66.953,512],[92.203,512],[97.172,512],[107.297,512],[112.391,512],[112.594,512],[117.922,512],[132.875,512],[168.219,512],[173.438,512],[234.063,512],[254.0,512],[279.485,512],[289.75,512],[294.5,512]]},"down":{"change":61.313,"peak":45.8,"rejected":[],"shares":[[57.313,512],[67.313,256],[92.781,256],[98.063,256],[113.094,256],[138.344,256],[143.359,256],[158.453,256],[163.594,256],[163.906,256],[163.938,256],[219.297,256],[234.25,256],[234.281,256],[234.5,256],[249.797,256],[249.875,256],[259.797,256],[259.859,256],[264.625,256],[269.734,256],[279.813,256],[280.188,256],[289.891,256]]}};
 let activeLane='sha';
 function selectLane(id){
+ if(activeLane!==id)$('recordings').open=false;
  activeLane=id;
  for(const k of Object.keys(lanes)){
   $(k).classList.toggle('selected',k===id);
@@ -71,6 +72,24 @@ function tick(){
  text('round-elapsed',n===null?'—':[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,'0')).join(':'));
  $('round-time-bar').value=Math.min(100,n*100/30);
 }
+function renderProgress(d){
+ const {height,headers}=d;
+ const valid=d.online && Number.isSafeInteger(height) && Number.isSafeInteger(headers) &&
+   headers>0 && height>=0 && height<=headers;
+ $('d-progress').hidden=!valid;
+ if(!valid){
+  $('d-bar').removeAttribute('value');
+  for(const id of ['d-percent','d-fraction','d-remaining'])text(id,'');
+  return;
+ }
+ const percent=height===headers?100:Math.min(99.9,100*height/headers);
+ text('d-percent',percent.toFixed(1)+'%');
+ $('d-bar').max=headers;
+ $('d-bar').value=height;
+ text('d-fraction',height.toLocaleString()+' of '+headers.toLocaleString()+' known headers');
+ const left=headers-height;
+ text('d-remaining',left.toLocaleString()+(left===1?' block remaining':' blocks remaining'));
+}
 async function refresh(){
  try{
   if(location.protocol==='file:')throw Error();
@@ -80,8 +99,9 @@ async function refresh(){
  }catch{current={}}
  renderWorkers();
  const d=current.dgb||{};
+ renderProgress(d);
  text('parent-state',!d.online?'Node unavailable':!d.peers?'Seeking peers':d.ibd||d.height!==d.headers?'Syncing':'Node responding');
- for(const field of ['height','headers','peers'])text('d-'+field,d.online?d[field].toLocaleString():'—');
+ for(const field of ['height','headers','peers'])text('d-'+field,d.online&&Number.isSafeInteger(d[field])?d[field].toLocaleString():'—');
  text('anchor',current.anchor_height==null?'—':current.anchor_height.toLocaleString()+(current.anchor_fresh?' · Fresh':' · Stale'));
  text('relay',current.relay||'Waiting for sync');
  text('gate','Mining disabled · '+(current.reason||'Waiting for node reports'));
@@ -132,6 +152,12 @@ function renderGPU(){
  text('gpu-detail',bench?'CPU verified · 5 ms between batches · No pool connected':run.jobs+' jobs · '+run.late+' stale · Difficulty 1,048,576 · No payouts');
 }
 function renderWorkers(){
+ const recordings=$('recordings');
+ const live=activeLane==='qpow'&&current.gpu?.live;
+ recordings.hidden=activeLane==='scrypt';
+ if(live&&recordings.dataset.live!=='true')recordings.open=true;
+ recordings.dataset.live=String(!!live);
+ text('recordings-title',activeLane==='sha'?'Saved tests · SHA256d':live?'GPU lab · Live':'Saved tests · GPU');
  renderGPU();
  $('asic-lab').hidden=activeLane!=='sha';
  const report=current.lanes?.[activeLane==='sha'?'sha256d':activeLane];
