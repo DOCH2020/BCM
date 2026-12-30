@@ -4,14 +4,14 @@ storage:
   dataRoot: data
 category: crypto
 name: Genesis Lab Z0 (Beta)
-version: "0.1.0-dev.11"
+version: "0.1.0-dev.12"
 tagline: Track Z0 and DigiByte sync on your own node
 description: >-
-  This AMD64 preview runs a Z0 node and a pruned DigiByte node. Both start downloading blockchain data on first launch. Allow time, bandwidth and storage for both chains.
+  This AMD64 preview runs a Z0 node and a pruned DigiByte node. Both start downloading blockchain data on first launch. Initial sync can use up to 14 GiB of RAM plus memory for Umbrel and other apps. Recommended for machines with 32 GB RAM. Avoid installing on low-memory devices. Allow time, bandwidth and storage for both chains.
 
 
   Check block heights, peer connections and the DigiByte anchor from your browser. The GPU tab includes saved lab results. Mining ports, wallet access and payouts are disabled.
-releaseNotes: "Stop writing a growing DigiByte log file and show node heights and peer counts in app logs."
+releaseNotes: "Raise the shared memory limit from 5 to 14 GiB after DigiByte ran out of memory during sync. Uses the same pinned dev.11 monitor image. Mining and payouts remain disabled."
 
 developer: Bluefields Cryptocurrency Mining
 website: https://github.com/DOCH2020/BCM

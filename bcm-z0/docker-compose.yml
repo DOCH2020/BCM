@@ -21,12 +21,9 @@ services:
     tmpfs: ["/tmp:rw,size=64m,mode=1777"]
     volumes:
       - "${APP_DATA_DIR}/data/chain:/chain"
-    mem_limit: 5g
+    mem_limit: 14g
     cpus: 2
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8116/api/status',timeout=3)"]
       interval: 30s
       retries: 3
-
-
-
