@@ -76,8 +76,15 @@ def sample(fn):
     except (HTTPException, OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
         return {'online':False}
 
+def health_line(z,d):
+    return 'Z0 height={} peers={} DGB blocks={} headers={} peers={} mining=disabled'.format(
+        z.get('height','waiting'),z.get('inbound',0)+z.get('outbound',0),
+        d.get('height','waiting'),d.get('headers','waiting'),d.get('peers',0))
+
 def poll():
     global status
+    last_log=0
+    previous=None
     while True:
         z,d = sample(read_status),sample(read_parent)
         feed='Waiting for sync'
@@ -87,13 +94,18 @@ def poll():
             except (HTTPException,OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError):
                 feed='Relay unavailable'
         status = dict(z,dgb=d,mining=False,reason=checks(z,d),relay=feed)
+        state=(z.get('online'),d.get('online'))
+        if state!=previous or time.monotonic()-last_log>=120:
+            print(health_line(z,d),flush=True)
+            last_log=time.monotonic()
+            previous=state
         time.sleep(10)
 
 def launch_parent():
     DGB.mkdir(exist_ok=True)
     return subprocess.Popen(['digibyted',f'-datadir={DGB}','-server=1','-disablewallet=1',
         '-rpcbind=127.0.0.1','-rpcallowip=127.0.0.1','-rpcport=14022','-listen=0',
-        '-prune=2048','-dbcache=256','-maxconnections=8','-par=2','-printtoconsole=0','-debuglogfile=0'])
+        '-prune=2048','-dbcache=256','-maxconnections=8','-par=2','-printtoconsole=0','-nodebuglogfile'])
 
 def stop(child):
     if child.poll() is None:
