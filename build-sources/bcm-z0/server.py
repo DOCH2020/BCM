@@ -1,0 +1,163 @@
+from relay import relay
+from http.client import HTTPException
+import json, shutil, signal, subprocess, sys, threading, time
+from pathlib import Path
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.request import Request, urlopen
+
+DATA = Path('/chain')
+status = {'online': False, 'mining': False}
+
+from base64 import b64encode
+from contextlib import ExitStack
+
+DGB = DATA/'digibyte'
+GENESIS = '7497ea1b465eb39f1c8f507bc877078fe016d6fcb6dfad3a64c98dcc6e1e8496'
+
+def rpc(method, params=None, parent=False):
+    if parent:
+        cookie = (DGB/'.cookie').read_bytes().strip()
+        auth = 'Basic '+b64encode(cookie).decode()
+        port = 14022
+    else:
+        auth = 'Bearer '+(DATA/'rpc-token').read_text().strip()
+        port = 9930
+    body = dict(method=method, params=params if params is not None else ([] if parent else {}))
+    if parent:
+        body['id'] = 1
+    req = Request(f'http://127.0.0.1:{port}',json.dumps(body).encode(),
+                  {'Authorization':auth,'Content-Type':'application/json'})
+    with urlopen(req,timeout=4) as response:
+        reply = json.load(response)
+    if reply.get('error'):
+        raise ValueError('RPC rejected')
+    return reply['result']
+
+def read_status():
+    report = rpc('getstallreport')
+    if rpc('getinfo')['network'] != 'z0-main':
+        raise ValueError('Unexpected network')
+    fields = {key:int(report[key]) for key in ('height','finalized_height','tip_age')}
+    for side in ('inbound','outbound'):
+        fields[side] = int(report['peers'][side])
+    anchor = next((a for a in report['anchors'] if a['ticker']=='DGB' and a['id']==1),{})
+    return dict(fields,online=True,stalled=report['stalled'] is not False,
+                conflict=report['finality_conflict'] is not None and report['finality_conflict'] is not False,
+                anchor_height=anchor.get('tip_height'),anchor_fresh=anchor.get('fresh') is True)
+
+def read_parent():
+    data = rpc('getblockchaininfo',parent=True)
+    if data['chain']!='main' or rpc('getblockhash',[0],True)!=GENESIS:
+        raise ValueError('Unexpected parent')
+    return dict(online=True,height=int(data['blocks']),headers=int(data['headers']),
+                peers=int(rpc('getconnectioncount',parent=True)),ibd=data['initialblockdownload'] is not False,
+                age=int(time.time())-int(data['time']))
+
+def wait_reason(z,d):
+    if not z.get('online'): return 'Waiting for Z0'
+    if z['conflict']: return 'Check Z0 finality'
+    if z['height']<=0 or z['inbound']+z['outbound']==0 or not 0<=z['tip_age']<=180:
+        return 'Waiting for a recent Z0 block'
+    if not d.get('online'): return 'Waiting for DigiByte'
+    if d['peers']<=0 or d['ibd'] or d['height']<=0 or d['height']!=d['headers'] or not 0<=d['age']<=180:
+        return 'Waiting for DigiByte sync'
+    return None
+
+def checks(z,d):
+    wait = wait_reason(z,d)
+    if wait: return wait
+    if not z['anchor_fresh']: return 'DigiByte anchor is stale'
+    if z['stalled']: return 'Z0 reports a stall'
+    return 'Solo payout verification pending'
+
+def sample(fn):
+    try:
+        return fn()
+    except (HTTPException, OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        return {'online':False}
+
+def poll():
+    global status
+    while True:
+        z,d = sample(read_status),sample(read_parent)
+        feed='Waiting for sync'
+        if not wait_reason(z,d):
+            try:
+                feed=relay(rpc,d['height'])
+            except (HTTPException,OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError):
+                feed='Relay unavailable'
+        status = dict(z,dgb=d,mining=False,reason=checks(z,d),relay=feed)
+        time.sleep(10)
+
+def launch_parent():
+    DGB.mkdir(exist_ok=True)
+    return subprocess.Popen(['digibyted',f'-datadir={DGB}','-server=1','-disablewallet=1',
+        '-rpcbind=127.0.0.1','-rpcallowip=127.0.0.1','-rpcport=14022','-listen=0',
+        '-prune=2048','-dbcache=256','-maxconnections=8','-par=2','-printtoconsole=0','-debuglogfile=0'])
+
+def stop(child):
+    if child.poll() is None:
+        child.terminate()
+        child.wait(timeout=80)
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        path = self.path.split('?')[0]
+        if path == '/api/status':
+            lanes=getattr(self.server,'lanes',{})
+            reports={name:lane.meter.snapshot() for name,lane in lanes.items()}
+            payload=dict(status,lanes=reports)
+            monitor=getattr(self.server,'gpu_monitor',None)
+            if monitor:
+                payload.update(gpu=monitor(),lab=True,reason='Local QPoW test only')
+            content, mime = json.dumps(payload,allow_nan=False).encode(), 'application/json'
+        elif path in ('/', '/style.css', '/app.js','/gpu-data.js', '/bcm-logo.webp', '/z0-crystal.png'):
+            file = Path(__file__).parent / 'public' / (path[1:] or 'index.html')
+            content = file.read_bytes()
+            mime = {'.html':'text/html', '.css':'text/css', '.js':'application/javascript', '.png':'image/png', '.webp':'image/webp'}[file.suffix]
+        else:
+            return self.send_error(404)
+        self.send_response(200)
+        self.send_header('Content-Type', mime)
+        self.send_header('Content-Length', str(len(content)))
+        self.send_header('Cache-Control','no-store')
+        self.send_header('Content-Security-Policy',"default-src 'self'; object-src 'none'; base-uri 'none'")
+        self.end_headers()
+        self.wfile.write(content)
+
+def launch():
+    for name in ('payment-suites','stake-suites','epoch-roots'):
+        shutil.copytree(Path('/bundle')/name, DATA/name, dirs_exist_ok=True)
+    genesis = DATA/'genesis.json'
+    if not genesis.exists():
+        shutil.copyfile('/bundle/genesis.json', genesis)
+    if genesis.read_bytes() != Path('/bundle/genesis.json').read_bytes():
+        raise RuntimeError('Unexpected genesis')
+    args = next(s.split('=',1)[1].split() for s in Path('/main.env').read_text().splitlines() if s.startswith('Z0D_ARGS='))
+    return subprocess.Popen(['z0d',*args,str(DATA),'127.0.0.1:9930','0.0.0.0:9931'])
+
+if __name__ == '__main__':
+    node = '--node' in sys.argv
+    server = ThreadingHTTPServer(('0.0.0.0' if node else '127.0.0.1',8116),Handler)
+    if not node:
+        server.serve_forever()
+    else:
+        end = threading.Event()
+        signal.signal(signal.SIGTERM, lambda *_: end.set())
+        signal.signal(signal.SIGINT, lambda *_: end.set())
+        with ExitStack() as stack:
+            children = []
+            for start in (launch,launch_parent):
+                child = start()
+                children.append(child)
+                stack.callback(stop,child)
+            threading.Thread(target=poll,daemon=True).start()
+            threading.Thread(target=server.serve_forever,daemon=True).start()
+            while not end.wait(1):
+                if any(child.poll() is not None for child in children):
+                    sys.exit('Node exited unexpectedly')
+
+

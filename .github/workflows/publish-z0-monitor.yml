@@ -1,0 +1,46 @@
+name: Publish Genesis Lab Z0 monitor
+on:
+  push:
+    branches: [release/z0-monitor]
+    paths:
+      - .github/workflows/publish-z0-monitor.yml
+      - build-sources/bcm-z0/**
+permissions:
+  contents: read
+concurrency:
+  group: bcm-z0-monitor-dev10
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'DOCH2020/BCM' && github.ref == 'refs/heads/release/z0-monitor'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      packages: write
+      contents: read
+    env:
+      IMAGE: ghcr.io/doch2020/bcm-z0:0.1.0-dev.10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build and check the monitor
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 -t "$IMAGE" --label org.opencontainers.image.source=https://github.com/DOCH2020/BCM --label org.opencontainers.image.revision="$GITHUB_SHA" build-sources/bcm-z0
+          docker run --rm --network none --read-only --cap-drop ALL "$IMAGE" python -B -c 'import server, os, shutil, pathlib; assert os.getuid()==1000 and shutil.which("z0d") and shutil.which("digibyted") and not shutil.which("z0-miner") and not pathlib.Path("stratum.py").exists() and not server.status["mining"]'
+      - name: Publish versioned image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if result=$(docker buildx imagetools inspect "$IMAGE" 2>&1); then
+            echo 'Release tag already exists' >&2
+            exit 1
+          elif [[ "$result" != *'not found'* && "$result" != *'manifest unknown'* ]]; then
+            printf '%s\n' "$result" >&2
+            exit 1
+          fi
+          docker push "$IMAGE"
+          docker buildx imagetools inspect "$IMAGE" >> "$GITHUB_STEP_SUMMARY"
