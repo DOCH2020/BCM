@@ -4,23 +4,23 @@ storage:
   dataRoot: data
 category: crypto
 name: Genesis Lab Z0 (Beta)
-version: "0.1.0-dev.16"
+version: "0.1.0-dev.17"
 tagline: Track Z0 and DigiByte sync on your own node
 description: >-
   This AMD64 preview runs a Z0 node and a pruned DigiByte node. Both start downloading blockchain data on first launch. Initial sync can use up to 14 GiB of RAM plus memory for Umbrel and other apps. Recommended for machines with 32 GB RAM. Avoid installing on low-memory devices. Allow time, bandwidth and storage for both chains.
 
 
   Check block heights, peer connections and the DigiByte anchor from your browser. The SHA256d and GPU tabs show saved hardware tests separately from current node statistics. Mining ports, wallet access and payouts are disabled.
-releaseNotes: "Z0 3.0.1 downloads blocks from multiple peers and includes checkpoints through block 53,000. After upgrading, allow time for a one-time replay of stored blocks. Mining and payouts remain disabled."
+releaseNotes: "See Z0 block age and how many blocks your node processed over the last five minutes. The trend uses local data while the dashboard is open. Logs now show why the header relay is waiting. Mining and payouts remain disabled."
 
 developer: Bluefields Cryptocurrency Mining
 website: https://github.com/DOCH2020/BCM
 dependencies: []
-repo: https://github.com/DOCH2020/BCM/tree/3c0e308c2ac0b3e2f13cc468e55a569617816ed2/build-sources/bcm-z0
+repo: https://github.com/DOCH2020/BCM/tree/0e993168ca172050103d40d09c4cbef7b909cdd7/build-sources/bcm-z0
 support: https://github.com/DOCH2020/BCM/issues
 
 port: 8116
-icon: https://raw.githubusercontent.com/DOCH2020/BCM/3c0e308c2ac0b3e2f13cc468e55a569617816ed2/build-sources/bcm-z0/public/z0-crystal.png
+icon: https://raw.githubusercontent.com/DOCH2020/BCM/0e993168ca172050103d40d09c4cbef7b909cdd7/build-sources/bcm-z0/public/z0-crystal.png
 gallery: []
 path: ""
 defaultUsername: ""
