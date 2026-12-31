@@ -21,7 +21,9 @@ def double(data):
     return sha256(sha256(data).digest()).digest()
 
 def anchor(rpc):
-    state = rpc('getanchorstate')
+    return dgb_anchor(rpc('getanchorstate'))
+
+def dgb_anchor(state):
     for chain in state['chains']:
         if (state['enabled'] and chain['id']==1 and chain['ticker']=='DGB'
                 and chain['active'] and chain['implemented'] and chain['parent']):
@@ -82,3 +84,76 @@ def relay(rpc, height, pending=None, clock=monotonic):
             pending.expires=clock()+120
         pending.base,pending.height,pending.tip=identity,last,end
     return f'{len(batch)} headers admitted through {last:,}'
+
+def included_parent(a,p,relay_hex):
+    """Require a contiguous DGB path from the relayed tip to the job parent."""
+    data=memoryview(bytes.fromhex(relay_hex))
+    def take(size):
+        nonlocal data
+        if len(data)<size: raise ValueError('Truncated relay')
+        result=bytes(data[:size])
+        data=data[size:]
+        return result
+    def integer(size):
+        return int.from_bytes(take(size),'little')
+    height=a['tip_height']
+    current=a['tip_hash']
+    for _ in range(integer(1)):
+        chain=integer(1)
+        for _ in range(integer(2)):
+            h=take(integer(4))
+            if chain==1:
+                if len(h)!=80 or h[4:36][::-1].hex()!=current:
+                    raise ValueError('Divergent parent path')
+                current=double(h)[::-1].hex()
+                height+=1
+    if data or height+1!=p['height'] or current!=p['previousblockhash']:
+        raise ValueError('Wait for matching anchor')
+
+def parent_share(state,chain,height):
+    """DigiByte only. The Z0 daemon supplies the share for this exact Z0 template."""
+    split=state.get('parent_split')
+    ppm=chain.get('miner_share_ppm')
+    if (type(height) is not int or height<1 or type(state.get('next_height')) is not int
+            or state['next_height']!=height or not isinstance(split,dict)
+            or split.get('height')!=72000 or split.get('active') is not (height>=72000)
+            or type(ppm) is not int or not 0<=ppm<=1000000
+            or (height<72000 and ppm!=0) or (72000<=height<247200 and ppm!=50000)
+            or (247200<=height<3153601 and not 0<ppm<1000000)
+            or (height>=3153601 and ppm!=1000000)):
+        raise ValueError('Inconsistent parent reward policy')
+    return ppm
+
+def check_templates(rpc,algo,recipient):
+    """Read both templates locally. Never return a template or dispatch work."""
+    tag={'sha256d':0,'scrypt':2}[algo]
+    info=rpc('getinfo')
+    state=rpc('getanchorstate')
+    chain=dgb_anchor(state)
+    registry=rpc('getregistry')['anchor_chains']
+    if not any(c['id']==1 and c['treasury_script']==chain['treasury_script_hex'] for c in registry):
+        return 'Registry mismatch'
+    p=rpc('getblocktemplate',[{'rules':['segwit']},algo],True)
+    if (p['pow_algo']!=algo or p['coinbaseaux'] or p.get('coinbase_required_outputs')
+            or p['version']>>16==0x7a30 or p['coinbasevalue']<=0 or int(p['target'],16)<=0):
+        return 'Unsupported parent'
+    anchors=[dict(kind='parent',chain=1)]
+    z=rpc('getblocktemplate',dict(family=algo,payout=recipient,anchors=anchors))
+    h=bytes.fromhex(z['header_hex'])
+    if (rpc('getinfo')['tip']!=info['tip'] or rpc('getbestblockhash',[],True)!=p['previousblockhash']):
+        return 'Tip changed'
+    if (z['anchors']!=anchors or z['skipped'] or len(h)!=181 or h[:5]!=bytes([2,0,0,0,tag])
+            or h[5:69].hex()!=info['tip'] or z['height']!=info['height']+1
+            or int.from_bytes(h[69:77],'little')!=z['height'] or not z['body_hex']
+            or double(h).hex()!=z['commitment_hex'] or h[149:][::-1].hex()!=z['target_hex']
+            or int(z['target_hex'],16)<=0):
+        return 'Z0 mismatch'
+    try:
+        parent_share(state,chain,z['height'])
+    except ValueError:
+        return 'Policy mismatch'
+    try:
+        included_parent(chain,p,z['relay_hex'])
+    except ValueError:
+        return 'Anchor pending'
+    return f"Matched Z0 {z['height']} DGB {p['height']}"

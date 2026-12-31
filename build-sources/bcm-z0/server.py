@@ -1,4 +1,4 @@
-from relay import Pending, relay
+from relay import Pending, relay, check_templates
 from http.client import HTTPException
 import json, shutil, signal, subprocess, sys, threading, time
 from pathlib import Path
@@ -101,16 +101,38 @@ def health_line(z,d,queued=None,reason='unknown'):
         confirmed if type(confirmed) is int else 'waiting',queued if queued is not None else 'none',
         z.get('tip_age','waiting'),reason)
 
+def probe(z,d,results):
+    if wait_reason(z,d) or not z.get('anchor_fresh'):
+        return
+    for algo in ('sha256d','scrypt'):
+        if results.get(algo,'').startswith('Matched '):
+            continue
+        try:
+            # Public genesis capability only. No wallet, work distribution or submission.
+            recipient=json.loads((DATA/'genesis.json').read_text())['development_capability']
+            outcome=check_templates(rpc,algo,recipient)
+        except (HTTPException,OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError,IndexError):
+            outcome='Check unavailable'
+        if results.get(algo)!=outcome:
+            print(f'Local template check {algo}: {outcome}',flush=True)
+            results[algo]=outcome
+
 def poll():
     global status
     last_log=0
     previous=None
     pending=Pending()
+    results={}
+    retry=0
     while True:
         z,d = sample(read_status),sample(read_parent)
         feed=refresh_feed(z,d,pending)
         queued=pending.height if pending.base else None
-        status = dict(z,dgb=d,mining=False,reason=checks(z,d),relay=feed,queued_through=queued)
+        if time.monotonic()>=retry:
+            probe(z,d,results)
+            retry=time.monotonic()+60
+        status = dict(z,dgb=d,mining=False,reason=checks(z,d),relay=feed,queued_through=queued,
+                      template_checks=results.copy())
         reason=relay_state(z,d,feed,queued)
         state=(z.get('online'),d.get('online'),queued,reason)
         if state!=previous or time.monotonic()-last_log>=120:

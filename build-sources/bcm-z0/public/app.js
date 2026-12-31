@@ -140,6 +140,8 @@ async function refresh(){
  for(const field of ['height','headers','peers'])text('d-'+field,d.online&&Number.isSafeInteger(d[field])?d[field].toLocaleString():'—');
  text('anchor',current.anchor_height==null?'—':current.anchor_height.toLocaleString()+(current.anchor_fresh?' · Fresh':' · Stale'));
  text('relay',current.relay||'Waiting for sync');
+ for(const algo of ['sha256d','scrypt'])
+  text('check-'+algo,current.template_checks?.[algo]||'Waiting for sync');
  text('gate','Mining disabled · '+(current.reason||'Waiting for node reports'));
  text('state',current.online?(current.conflict?'Finality conflict':current.tip_age>180?'Behind chain tip':current.stalled?'Node stalled':'Node responding'):'Node unavailable');
  for(const id of ['height','finalized_height','inbound','outbound'])text(id,current.online?current[id].toLocaleString():'—');

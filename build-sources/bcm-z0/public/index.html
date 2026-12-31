@@ -11,7 +11,12 @@
 <progress id="d-bar" aria-label="DigiByte blocks processed relative to known headers" max="100" value="0"></progress>
 <div class="track-note"><span id="d-fraction"></span><span id="d-remaining"></span></div>
 </div>
-<p class="muted">DigiByte header relay · <strong id="relay">Waiting for sync</strong></p><p class="muted" id="gate" role="status">Mining disabled</p></section>
+<p class="muted">DigiByte header relay · <strong id="relay">Waiting for sync</strong></p>
+<details id="template-checks"><summary>Startup template checks</summary>
+<p>SHA-256d · <strong id="check-sha256d">Waiting for sync</strong></p>
+<p>Scrypt · <strong id="check-scrypt">Waiting for sync</strong></p>
+<p class="muted">Each check stops after the first matching pair of block templates. No mining work is sent.</p></details>
+<p class="muted" id="gate" role="status">Mining disabled</p></section>
 <details id="recordings" hidden><summary id="recordings-title">Saved tests</summary>
 <section id="asic-lab" class="panel" hidden aria-label="Saved ASIC tests">
 <div class="section-head"><h2>HarloLabs · VarDiff</h2><span class="pill">Saved ASIC test</span></div>
