@@ -14,7 +14,7 @@ COPY --from=fetch /release/network /bundle
 COPY --from=fetch /release/systemd/env/main.env /main.env
 WORKDIR /app
 COPY public public
-COPY server.py relay.py ./
+COPY server.py relay.py parent_block.py ./
 COPY --from=fetch /release/LICENSE /release/THIRD_PARTY_NOTICES.md /usr/share/doc/z0/
 COPY DigiByte-COPYING /usr/share/doc/digibyte/COPYING
 USER 1000:1000

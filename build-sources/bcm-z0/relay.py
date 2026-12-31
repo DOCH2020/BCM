@@ -1,5 +1,5 @@
 """One bounded forward batch per poll. Z0's anchor is the durable cursor."""
-from hashlib import sha256
+from parent_block import BlockTemplate, double
 from dataclasses import dataclass
 from time import monotonic
 
@@ -16,9 +16,6 @@ class Pending:
         self.height=0
         self.tip=''
         self.expires=0
-
-def double(data):
-    return sha256(sha256(data).digest()).digest()
 
 def anchor(rpc):
     return dgb_anchor(rpc('getanchorstate'))
@@ -124,7 +121,16 @@ def parent_share(state,chain,height):
         raise ValueError('Inconsistent parent reward policy')
     return ppm
 
-def check_templates(rpc,algo,recipient):
+def check_proposal(rpc,block):
+    """BIP22 proposal mode checks the block locally, excluding proof of work."""
+    header,cb=block.pieces(bytes(4),bytes(4),block.stamp,0)
+    data=block.serialize(header,cb)
+    reply=rpc('getblocktemplate',[dict(mode='proposal',data=data)],True)
+    if reply is None:return None
+    if reply=='inconclusive-not-best-prevblk':return 'Tip changed'
+    return 'Proposal rejected'
+
+def check_templates(rpc,algo,recipient,*,proposal=False):
     """Read both templates locally. Never return a template or dispatch work."""
     tag={'sha256d':0,'scrypt':2}[algo]
     info=rpc('getinfo')
@@ -156,4 +162,13 @@ def check_templates(rpc,algo,recipient):
         included_parent(chain,p,z['relay_hex'])
     except ValueError:
         return 'Anchor pending'
+    if proposal:
+        # No miner destination is used for this diagnostic. The treasury receives
+        # the full hypothetical amount, which meets the floor at any split.
+        block=BlockTemplate.build(algo,'',info['tip'],p,z,bytes.fromhex(chain['treasury_script_hex']))
+        error=check_proposal(rpc,block)
+        if error:return error
+        if rpc('getinfo')['tip']!=info['tip'] or rpc('getbestblockhash',[],True)!=block.previous:
+            return 'Tip changed'
+        return f"Matched Z0 {z['height']} DGB {p['height']} · Proposal valid"
     return f"Matched Z0 {z['height']} DGB {p['height']}"

@@ -110,7 +110,7 @@ def probe(z,d,results):
         try:
             # Public genesis capability only. No wallet, work distribution or submission.
             recipient=json.loads((DATA/'genesis.json').read_text())['development_capability']
-            outcome=check_templates(rpc,algo,recipient)
+            outcome=check_templates(rpc,algo,recipient,proposal=True)
         except (HTTPException,OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError,IndexError):
             outcome='Check unavailable'
         if results.get(algo)!=outcome:
