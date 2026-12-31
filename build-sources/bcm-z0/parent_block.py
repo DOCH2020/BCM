@@ -69,6 +69,9 @@ class BlockTemplate:
     relay:bytes
     ztarget:int
     witness:bool
+    parent_height:int
+    treasury:bytes
+    miner_ppm:int
 
     @classmethod
     def build(cls,algo,address,tip,p,z,script,*,ppm=0,miner=None):
@@ -100,7 +103,7 @@ class BlockTemplate:
         return cls(token_hex(12),algo,address,tip,p['previousblockhash'],p['version'],p['curtime'],
                    int(p['bits'],16),int(p['target'],16),prefix,suffix,branch([t['txid'] for t in txs]),
                    tuple(bytes.fromhex(t['data']) for t in txs),z['header_hex'],z['body_hex'],
-                   bytes.fromhex(z['relay_hex']),int(z['target_hex'],16),witness)
+                   bytes.fromhex(z['relay_hex']),int(z['target_hex'],16),witness,height,script,ppm)
 
     def notify(self):
         return [self.uid,words(bytes.fromhex(self.previous)[::-1]).hex(),self.prefix.hex(),

@@ -123,6 +123,33 @@ def parent_share(state,chain,height):
         raise ValueError('Inconsistent parent reward policy')
     return ppm
 
+def verify_anchor(rpc,block,info,*,diagnostic=False):
+    """Read the canonical DGB path again, even if our own DGB block won first."""
+    hdr=bytes.fromhex(block.zheader)
+    height=int.from_bytes(hdr[69:77],'little')
+    if (info['network']!='z0-main' or info['tip']!=block.ztip or hdr[5:69].hex()!=block.ztip
+            or height!=info['height']+1):
+        return 'Tip changed'
+    state=rpc('getanchorstate',{},False)
+    anchor=dgb_anchor(state)
+    base=anchor['tip_height']
+    end=block.parent_height-1
+    if type(base) is not int or not 0<=base<=end:return 'Anchor changed'
+    if (anchor['treasury_script_hex']!=block.treasury.hex()
+            or anchor['treasury_share_ppm']!=1000000):
+        return 'Treasury changed'
+    ppm=parent_share(state,anchor,height)
+    # Monitor proposals allocate the whole hypothetical reward to the treasury.
+    if block.miner_ppm!=(0 if diagnostic else ppm):return 'Policy mismatch'
+    included_parent(anchor,dict(height=end+1,previousblockhash=block.previous),block.relay.hex())
+    chain=rpc('getblockchaininfo',[],True)
+    if chain['chain']!='main' or chain['initialblockdownload'] is not False or chain['blocks']<end:
+        return 'Parent unavailable'
+    if rpc('getblockhash',[base],True)!=anchor['tip_hash']:return 'Anchor orphaned'
+    if rpc('getblockhash',[end],True)!=block.previous:return 'Parent orphaned'
+    if rpc('getinfo',{},False)['tip']!=block.ztip:return 'Tip changed'
+    return None
+
 def reconstruct_notice(block,extra1,extra2,nonce):
     """Decode a local Stratum notification independently of the server header builder."""
     wire=json.dumps(dict(id=None,method='mining.notify',params=block.notify()))
@@ -198,7 +225,9 @@ def check_templates(rpc,algo,recipient,*,proposal=False):
         block=BlockTemplate.build(algo,'',info['tip'],p,z,bytes.fromhex(chain['treasury_script_hex']))
         error=check_proposal(rpc,block)
         if error:return error
-        if rpc('getinfo')['tip']!=info['tip'] or rpc('getbestblockhash',[],True)!=block.previous:
+        error=verify_anchor(rpc,block,info,diagnostic=True)
+        if error:return error
+        if rpc('getbestblockhash',[],True)!=block.previous:
             return 'Tip changed'
-        return f"Matched Z0 {z['height']} DGB {p['height']} · Stratum proposal valid"
+        return f"Matched Z0 {z['height']} DGB {p['height']} · Stratum + anchor valid"
     return f"Matched Z0 {z['height']} DGB {p['height']}"

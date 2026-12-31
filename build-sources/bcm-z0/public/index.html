@@ -15,7 +15,7 @@
 <details id="template-checks"><summary>Startup template checks</summary>
 <p>SHA-256d · <strong id="check-sha256d">Waiting for sync</strong></p>
 <p>Scrypt · <strong id="check-scrypt">Waiting for sync</strong></p>
-<p class="muted">The monitor rebuilds each Stratum job locally. DigiByte checks the block structure without proof of work, including a version change for SHA-256d. Each check stops after the first valid pair. No block is broadcast.</p></details>
+<p class="muted">The monitor rebuilds each Stratum job locally. DigiByte checks the block structure without proof of work, including a version change for SHA-256d. The monitor verifies the Z0 anchor and job parent against DigiByte’s active chain. Each check stops after the first valid pair. No block is broadcast.</p></details>
 <p class="muted" id="gate" role="status">Mining disabled</p></section>
 <details id="recordings" hidden><summary id="recordings-title">Saved tests</summary>
 <section id="asic-lab" class="panel" hidden aria-label="Saved ASIC tests">
