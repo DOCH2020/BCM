@@ -49,7 +49,7 @@ def read_parent():
     data = rpc('getblockchaininfo',parent=True)
     if data['chain']!='main' or rpc('getblockhash',[0],True)!=GENESIS:
         raise ValueError('Unexpected parent')
-    return dict(online=True,height=int(data['blocks']),headers=int(data['headers']),
+    return dict(online=True,_tip=data['bestblockhash'],height=int(data['blocks']),headers=int(data['headers']),
                 peers=int(rpc('getconnectioncount',parent=True)),ibd=data['initialblockdownload'] is not False,
                 age=int(time.time())-int(data['time']))
 
@@ -117,6 +117,25 @@ def probe(z,d,results):
             print(f'Local template check {algo}: {outcome}',flush=True)
             results[algo]=outcome
 
+def wait_for_parent(tip,*,clock=time.monotonic,sleep=time.sleep):
+    """Wake on the next DigiByte block, with a ten-second periodic health check."""
+    deadline=clock()+10
+    if tip:
+        try:
+            while deadline-clock()>.01:
+                ms=max(1,min(2000,int(1000*(deadline-clock()))))
+                before=clock()
+                result=rpc('waitfornewblock',[ms],True)
+                if result['hash']!=tip:
+                    # Bound processing during bursts. A new iteration reads the actual tip.
+                    received=clock()
+                    if received-before<.1:sleep(.1)
+                    return received
+                if clock()-before<ms/2000:break
+        except (HTTPException,OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError):
+            pass
+    sleep(max(0,deadline-clock()))
+
 def poll():
     global status
     last_log=0
@@ -124,10 +143,17 @@ def poll():
     pending=Pending()
     results={}
     retry=0
+    notified=None
     while True:
         z,d = sample(read_status),sample(read_parent)
+        tip=d.pop('_tip',None)
         feed=refresh_feed(z,d,pending)
         queued=pending.height if pending.base else None
+        if notified is not None:
+            elapsed=round((time.monotonic()-notified)*1000)
+            result=('queued' if queued is not None and queued==d.get('height') else
+                    'current' if feed=='Anchor current' else 'waiting')
+            print(f"DGB notification height={d.get('height')} relay={result} elapsed_ms={elapsed}",flush=True)
         if time.monotonic()>=retry:
             probe(z,d,results)
             retry=time.monotonic()+60
@@ -139,7 +165,9 @@ def poll():
             print(health_line(z,d,queued,reason),flush=True)
             last_log=time.monotonic()
             previous=state
-        time.sleep(10)
+        watch=(z.get('online') and not z.get('conflict') and d.get('online')
+               and not d.get('ibd') and d.get('peers',0)>0 and d['height']==d['headers'])
+        notified=wait_for_parent(tip if watch else None)
 
 def launch_parent():
     DGB.mkdir(exist_ok=True)
