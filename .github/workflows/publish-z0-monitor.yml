@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: bcm-z0-monitor-dev14
+  group: bcm-z0-monitor-dev15
   cancel-in-progress: false
 jobs:
   publish:
@@ -19,7 +19,7 @@ jobs:
       packages: write
       contents: read
     env:
-      IMAGE: ghcr.io/doch2020/bcm-z0:0.1.0-dev.14
+      IMAGE: ghcr.io/doch2020/bcm-z0:0.1.0-dev.15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:

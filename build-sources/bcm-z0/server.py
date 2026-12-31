@@ -1,4 +1,4 @@
-from relay import relay
+from relay import Pending, relay
 from http.client import HTTPException
 import json, shutil, signal, subprocess, sys, threading, time
 from pathlib import Path
@@ -76,27 +76,37 @@ def sample(fn):
     except (HTTPException, OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
         return {'online':False}
 
-def health_line(z,d):
-    return 'Z0 height={} peers={} DGB blocks={} headers={} peers={} mining=disabled'.format(
+def refresh_feed(z,d,pending):
+    if wait_reason(z,d):
+        pending.clear()
+        return 'Waiting for sync'
+    try:
+        return relay(rpc,d['height'],pending)
+    except (HTTPException,OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError):
+        pending.clear()
+        return 'Relay unavailable'
+
+def health_line(z,d,queued=None):
+    confirmed=z.get('anchor_height')
+    return ('Z0 height={} peers={} DGB blocks={} headers={} peers={} mining=disabled'
+            ' anchor_confirmed={} queued_through={}').format(
         z.get('height','waiting'),z.get('inbound',0)+z.get('outbound',0),
-        d.get('height','waiting'),d.get('headers','waiting'),d.get('peers',0))
+        d.get('height','waiting'),d.get('headers','waiting'),d.get('peers',0),
+        confirmed if type(confirmed) is int else 'waiting',queued if queued is not None else 'none')
 
 def poll():
     global status
     last_log=0
     previous=None
+    pending=Pending()
     while True:
         z,d = sample(read_status),sample(read_parent)
-        feed='Waiting for sync'
-        if not wait_reason(z,d):
-            try:
-                feed=relay(rpc,d['height'])
-            except (HTTPException,OSError,ValueError,TypeError,KeyError,AttributeError,OverflowError):
-                feed='Relay unavailable'
-        status = dict(z,dgb=d,mining=False,reason=checks(z,d),relay=feed)
-        state=(z.get('online'),d.get('online'))
+        feed=refresh_feed(z,d,pending)
+        queued=pending.height if pending.base else None
+        status = dict(z,dgb=d,mining=False,reason=checks(z,d),relay=feed,queued_through=queued)
+        state=(z.get('online'),d.get('online'),queued)
         if state!=previous or time.monotonic()-last_log>=120:
-            print(health_line(z,d),flush=True)
+            print(health_line(z,d,queued),flush=True)
             last_log=time.monotonic()
             previous=state
         time.sleep(10)
@@ -171,5 +181,3 @@ if __name__ == '__main__':
             while not end.wait(1):
                 if any(child.poll() is not None for child in children):
                     sys.exit('Node exited unexpectedly')
-
-
