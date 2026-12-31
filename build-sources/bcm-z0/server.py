@@ -86,13 +86,20 @@ def refresh_feed(z,d,pending):
         pending.clear()
         return 'Relay unavailable'
 
-def health_line(z,d,queued=None):
+def relay_state(z,d,feed,queued):
+    wait=wait_reason(z,d)
+    if wait: return wait
+    if queued is not None: return 'Awaiting confirmation'
+    return feed
+
+def health_line(z,d,queued=None,reason='unknown'):
     confirmed=z.get('anchor_height')
     return ('Z0 height={} peers={} DGB blocks={} headers={} peers={} mining=disabled'
-            ' anchor_confirmed={} queued_through={}').format(
+            ' anchor_confirmed={} queued_through={} tip_age_s={} relay="{}"').format(
         z.get('height','waiting'),z.get('inbound',0)+z.get('outbound',0),
         d.get('height','waiting'),d.get('headers','waiting'),d.get('peers',0),
-        confirmed if type(confirmed) is int else 'waiting',queued if queued is not None else 'none')
+        confirmed if type(confirmed) is int else 'waiting',queued if queued is not None else 'none',
+        z.get('tip_age','waiting'),reason)
 
 def poll():
     global status
@@ -104,9 +111,10 @@ def poll():
         feed=refresh_feed(z,d,pending)
         queued=pending.height if pending.base else None
         status = dict(z,dgb=d,mining=False,reason=checks(z,d),relay=feed,queued_through=queued)
-        state=(z.get('online'),d.get('online'),queued)
+        reason=relay_state(z,d,feed,queued)
+        state=(z.get('online'),d.get('online'),queued,reason)
         if state!=previous or time.monotonic()-last_log>=120:
-            print(health_line(z,d,queued),flush=True)
+            print(health_line(z,d,queued,reason),flush=True)
             last_log=time.monotonic()
             previous=state
         time.sleep(10)

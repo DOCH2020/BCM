@@ -72,6 +72,41 @@ function tick(){
  text('round-elapsed',n===null?'—':[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,'0')).join(':'));
  $('round-time-bar').value=Math.min(100,n*100/30);
 }
+const syncSamples=[];
+function syncAge(seconds){
+ const minutes=Math.floor(seconds/60),hours=Math.floor(minutes/60);
+ if(hours>=24)return Math.floor(hours/24)+'d '+hours%24+'h';
+ if(hours)return hours+'h '+minutes%60+'m';
+ return minutes?minutes+'m '+seconds%60+'s':seconds+'s';
+}
+function renderSync(s,now){
+ const box=$('z-trend');
+ if(!box)return;
+ const {height,tip_age:age}=s;
+ const valid=s.online&&!s.conflict&&Number.isSafeInteger(height)&&height>=0&&
+   Number.isSafeInteger(age)&&age>=0;
+ box.hidden=!valid;
+ const prev=syncSamples.at(-1);
+ if(!valid||!(s.inbound+s.outbound>0)||prev&&(now-prev.now>35||height<prev.height||now<prev.now))
+  syncSamples.length=0;
+ if(!valid)return;
+ text('z-age','Latest Z0 block · '+syncAge(age)+' ago');
+ if(!(s.inbound+s.outbound>0)){
+  text('z-rate','Waiting for peers');
+  return;
+ }
+ syncSamples.push({now,height,age});
+ while(now-syncSamples[0].now>300)syncSamples.shift();
+ const first=syncSamples[0],elapsed=Math.floor(now-first.now);
+ const gain=height-first.height,change=first.age-age;
+ let rate='Measuring progress…';
+ if(elapsed>=60){
+  rate=gain.toLocaleString()+(gain===1?' block':' blocks')+' in '+syncAge(elapsed);
+  if(age>180&&Math.abs(change)>=30)
+   rate+=' · Block age '+(change>0?'down ':'up ')+syncAge(Math.abs(change));
+ }
+ text('z-rate',rate);
+}
 function renderProgress(d){
  const {height,headers}=d;
  const valid=d.online && Number.isSafeInteger(height) && Number.isSafeInteger(headers) &&
@@ -99,6 +134,7 @@ async function refresh(){
  }catch{current={}}
  renderWorkers();
  const d=current.dgb||{};
+ renderSync(current,performance.now()/1000);
  renderProgress(d);
  text('parent-state',!d.online?'Node unavailable':!d.peers?'Seeking peers':d.ibd||d.height!==d.headers?'Syncing':'Node responding');
  for(const field of ['height','headers','peers'])text('d-'+field,d.online&&Number.isSafeInteger(d[field])?d[field].toLocaleString():'—');
