@@ -1,4 +1,6 @@
 """One bounded forward batch per poll. Z0's anchor is the durable cursor."""
+import json
+from dataclasses import replace
 from parent_block import BlockTemplate, double
 from dataclasses import dataclass
 from time import monotonic
@@ -121,14 +123,42 @@ def parent_share(state,chain,height):
         raise ValueError('Inconsistent parent reward policy')
     return ppm
 
+def reconstruct_notice(block,extra1,extra2,nonce):
+    """Decode a local Stratum notification independently of the server header builder."""
+    wire=json.dumps(dict(id=None,method='mining.notify',params=block.notify()))
+    uid,prev,left,right,path,version,bits,stamp,clean=json.loads(wire)['params']
+    if uid!=block.uid or clean is not True or len(prev)!=64 or any(len(v)!=8 for v in (version,bits,stamp)):
+        raise ValueError('Unexpected Stratum fields')
+    cb=bytes.fromhex(left+extra1.hex()+extra2.hex()+right)
+    root=double(cb)
+    for sibling in path:
+        root=double(root+bytes.fromhex(sibling))
+    previous=b''.join(bytes.fromhex(prev[i:i+8])[::-1] for i in range(0,64,8))
+    header=(bytes.fromhex(version)[::-1]+previous+root+bytes.fromhex(stamp)[::-1]+
+            bytes.fromhex(bits)[::-1]+nonce.to_bytes(4,'little'))
+    return header,cb
+
 def check_proposal(rpc,block):
-    """BIP22 proposal mode checks the block locally, excluding proof of work."""
-    header,cb=block.pieces(bytes(4),bytes(4),block.stamp,0)
-    data=block.serialize(header,cb)
-    reply=rpc('getblocktemplate',[dict(mode='proposal',data=data)],True)
-    if reply is None:return None
-    if reply=='inconclusive-not-best-prevblk':return 'Tip changed'
-    return 'Proposal rejected'
+    """Locally validate the miner's view of the job, including a SHA version change."""
+    extra1,extra2=bytes.fromhex('01020304'),bytes.fromhex('05060708')
+    nonce=0x12345678
+    header,cb=reconstruct_notice(block,extra1,extra2,nonce)
+    if (header,cb)!=block.pieces(extra1,extra2,block.stamp,nonce):
+        return 'Stratum mismatch'
+    headers=[header]
+    if block.algo=='sha256d':
+        rolled=replace(block,version=block.version^0x2000)
+        if rolled.version>>16==0x7a30:return 'Reserved version'
+        changed=(int.from_bytes(header[:4],'little')^0x2000).to_bytes(4,'little')+header[4:]
+        if (changed,cb)!=rolled.pieces(extra1,extra2,block.stamp,nonce):
+            return 'Stratum mismatch'
+        headers.append(changed)
+    for candidate in headers:
+        data=block.serialize(candidate,cb)
+        reply=rpc('getblocktemplate',[dict(mode='proposal',data=data)],True)
+        if reply=='inconclusive-not-best-prevblk':return 'Tip changed'
+        if reply is not None:return 'Proposal rejected'
+    return None
 
 def check_templates(rpc,algo,recipient,*,proposal=False):
     """Read both templates locally. Never return a template or dispatch work."""
@@ -170,5 +200,5 @@ def check_templates(rpc,algo,recipient,*,proposal=False):
         if error:return error
         if rpc('getinfo')['tip']!=info['tip'] or rpc('getbestblockhash',[],True)!=block.previous:
             return 'Tip changed'
-        return f"Matched Z0 {z['height']} DGB {p['height']} · Proposal valid"
+        return f"Matched Z0 {z['height']} DGB {p['height']} · Stratum proposal valid"
     return f"Matched Z0 {z['height']} DGB {p['height']}"

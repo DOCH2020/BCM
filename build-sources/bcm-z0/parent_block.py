@@ -3,6 +3,9 @@ from dataclasses import dataclass
 from hashlib import sha256
 from secrets import token_hex
 
+def words(raw):
+    return b''.join(raw[i:i+4][::-1] for i in range(0,len(raw),4))
+
 def double(data):
     return sha256(sha256(data).digest()).digest()
 
@@ -98,6 +101,11 @@ class BlockTemplate:
                    int(p['bits'],16),int(p['target'],16),prefix,suffix,branch([t['txid'] for t in txs]),
                    tuple(bytes.fromhex(t['data']) for t in txs),z['header_hex'],z['body_hex'],
                    bytes.fromhex(z['relay_hex']),int(z['target_hex'],16),witness)
+
+    def notify(self):
+        return [self.uid,words(bytes.fromhex(self.previous)[::-1]).hex(),self.prefix.hex(),
+                self.suffix.hex(),[v.hex() for v in self.path],f'{self.version:08x}',
+                f'{self.bits:08x}',f'{self.stamp:08x}',True]
 
     def pieces(self,extra1,extra2,stamp,nonce):
         if len(extra1)!=4 or len(extra2)!=4 or stamp!=self.stamp:
