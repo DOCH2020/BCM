@@ -49,12 +49,15 @@ def read_parent():
     data = rpc('getblockchaininfo',parent=True)
     if data['chain']!='main' or rpc('getblockhash',[0],True)!=GENESIS:
         raise ValueError('Unexpected parent')
-    return dict(online=True,_tip=data['bestblockhash'],height=int(data['blocks']),headers=int(data['headers']),
+    now=int(time.time())
+    median=data.get('mediantime')
+    return dict(online=True,median_age=now-median if type(median) is int else None,_tip=data['bestblockhash'],height=int(data['blocks']),headers=int(data['headers']),
                 peers=int(rpc('getconnectioncount',parent=True)),ibd=data['initialblockdownload'] is not False,
-                age=int(time.time())-int(data['time']))
+                age=now-int(data['time']))
 
 # Local readiness policy only. Never alter a node timestamp or a block template.
 DGB_TIP_LEAD_SECONDS = 30
+DGB_MAX_LEAD_SECONDS = 360
 
 def wait_reason(z,d):
     if not z.get('online'): return 'Waiting for Z0'
@@ -67,7 +70,10 @@ def wait_reason(z,d):
     if type(d.get('age')) is not int or d['age']>180:
         return 'Waiting for DigiByte sync'
     if d['age'] < -DGB_TIP_LEAD_SECONDS:
-        return 'DigiByte tip over 30s ahead'
+        median=d.get('median_age')
+        if (d['age'] < -DGB_MAX_LEAD_SECONDS or type(median) is not int
+                or not -DGB_TIP_LEAD_SECONDS<=median<=180):
+            return 'DigiByte tip over 30s ahead'
     return None
 
 def checks(z,d):
@@ -160,7 +166,7 @@ def poll():
             elapsed=round((time.monotonic()-notified)*1000)
             result=('queued' if queued is not None and queued==d.get('height') else
                     'current' if feed=='Anchor current' else 'waiting')
-            print(f"DGB notification height={d.get('height')} relay={result} elapsed_ms={elapsed} tip_age_s={d.get('age')}",flush=True)
+            print(f"DGB notification height={d.get('height')} relay={result} elapsed_ms={elapsed} tip_age_s={d.get('age')} median_age_s={d.get('median_age')}",flush=True)
         if time.monotonic()>=retry:
             probe(z,d,results)
             retry=time.monotonic()+60
