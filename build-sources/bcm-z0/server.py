@@ -53,14 +53,21 @@ def read_parent():
                 peers=int(rpc('getconnectioncount',parent=True)),ibd=data['initialblockdownload'] is not False,
                 age=int(time.time())-int(data['time']))
 
+# Local readiness policy only. Never alter a node timestamp or a block template.
+DGB_TIP_LEAD_SECONDS = 30
+
 def wait_reason(z,d):
     if not z.get('online'): return 'Waiting for Z0'
     if z['conflict']: return 'Check Z0 finality'
     if z['height']<=0 or z['inbound']+z['outbound']==0 or not 0<=z['tip_age']<=180:
         return 'Waiting for a recent Z0 block'
     if not d.get('online'): return 'Waiting for DigiByte'
-    if d['peers']<=0 or d['ibd'] or d['height']<=0 or d['height']!=d['headers'] or not 0<=d['age']<=180:
+    if d['peers']<=0 or d['ibd'] or d['height']<=0 or d['height']!=d['headers']:
         return 'Waiting for DigiByte sync'
+    if type(d.get('age')) is not int or d['age']>180:
+        return 'Waiting for DigiByte sync'
+    if d['age'] < -DGB_TIP_LEAD_SECONDS:
+        return 'DigiByte tip over 30s ahead'
     return None
 
 def checks(z,d):
@@ -153,7 +160,7 @@ def poll():
             elapsed=round((time.monotonic()-notified)*1000)
             result=('queued' if queued is not None and queued==d.get('height') else
                     'current' if feed=='Anchor current' else 'waiting')
-            print(f"DGB notification height={d.get('height')} relay={result} elapsed_ms={elapsed}",flush=True)
+            print(f"DGB notification height={d.get('height')} relay={result} elapsed_ms={elapsed} tip_age_s={d.get('age')}",flush=True)
         if time.monotonic()>=retry:
             probe(z,d,results)
             retry=time.monotonic()+60
